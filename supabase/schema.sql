@@ -234,6 +234,12 @@ create index if not exists tx_date_idx on public.transactions (date);
 create index if not exists trends_date_idx on public.trends (date);
 create index if not exists ideas_date_idx on public.ideas (date);
 
+-- ───────── Accesso alle tabelle (i progetti nuovi non lo danno più da soli) ─────────
+grant usage on schema public to authenticated, service_role;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant all on all tables in schema public to service_role;
+grant execute on function public.is_admin(), public.is_member() to authenticated;
+
 -- ───────── Sicurezza (RLS) ─────────
 -- Admin: tutto. Collaboratori (tua madre): solo clienti e agenda.
 do $$
