@@ -1,0 +1,259 @@
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { db, DEMO, onChange, supabase, type ListOpts, type Row } from "./db";
+
+// ───── formati ─────
+export const eur = (n: number, dec = 0) =>
+  new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: dec, minimumFractionDigits: dec }).format(n || 0);
+export const today = () => new Date().toISOString().slice(0, 10);
+export const thisMonth = () => new Date().toISOString().slice(0, 7);
+export const fmtDay = (s: string) =>
+  new Date(s.length === 10 ? s + "T12:00:00" : s).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" });
+export const fmtTime = (s: string) => new Date(s).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+export const toLocalInput = (iso?: string) => {
+  const d = iso ? new Date(iso) : new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
+// ───── navigazione con l'hash (#/clienti/123) ─────
+export function useRoute() {
+  const read = () => {
+    const h = location.hash.replace(/^#/, "") || "/";
+    const [path, qs] = h.split("?");
+    return { path, parts: path.split("/").filter(Boolean), q: new URLSearchParams(qs) };
+  };
+  const [r, setR] = useState(read);
+  useEffect(() => {
+    const f = () => { setR(read()); window.scrollTo(0, 0); };
+    addEventListener("hashchange", f);
+    return () => removeEventListener("hashchange", f);
+  }, []);
+  return r;
+}
+export const go = (p: string) => { location.hash = p; };
+
+// ───── dati che si aggiornano da soli ─────
+export function useList<T = Row>(table: string, opts: ListOpts = {}) {
+  const key = JSON.stringify(opts);
+  const [rows, setRows] = useState<T[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const load = useCallback(() => {
+    db.list<T>(table, JSON.parse(key)).then(setRows).catch((e) => setErr(String(e.message ?? e)));
+  }, [table, key]);
+  useEffect(() => { load(); return onChange(load) as any; }, [load]);
+  return { rows: rows ?? [], loading: rows === null, err, reload: load };
+}
+
+// ───── pezzi di interfaccia ─────
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    addEventListener("keydown", k);
+    document.body.style.overflow = "hidden";
+    return () => { removeEventListener("keydown", k); document.body.style.overflow = ""; };
+  }, [onClose]);
+  return (
+    <div className="sheet-bg" onClick={onClose}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
+        <div className="grip" />
+        <h3>{title}</h3>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function DangerButton({ onConfirm, label = "Elimina" }: { onConfirm: () => void; label?: string }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), 3000); return () => clearTimeout(t); }, [armed]);
+  return (
+    <button type="button" className="btn danger block mt" onClick={() => (armed ? onConfirm() : setArmed(true))}>
+      {armed ? "Tocca di nuovo per confermare" : label}
+    </button>
+  );
+}
+
+let toastFn: (s: string) => void = () => {};
+export const toast = (s: string) => toastFn(s);
+export function Toaster() {
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => { toastFn = (s) => { setMsg(s); setTimeout(() => setMsg(null), 2200); }; }, []);
+  return msg ? <div className="toast" role="status">{msg}</div> : null;
+}
+
+export function Tabs({ items, active }: { items: { to: string; label: string; icon: ReactNode }[]; active: string }) {
+  return (
+    <div className="tabs">
+      <nav>
+        {items.map((t) => (
+          <a key={t.to} href={"#" + t.to} className={active === t.to ? "on" : ""}>
+            {t.icon}
+            {t.label}
+          </a>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+export function Field({ label, children }: { label: string; children: ReactNode }) {
+  return <label className="field"><span>{label}</span>{children}</label>;
+}
+
+export function Seg<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return (
+    <div className="seg">
+      {options.map(([v, l]) => (
+        <button type="button" key={v} className={v === value ? "on" : ""} onClick={() => onChange(v)}>{l}</button>
+      ))}
+    </div>
+  );
+}
+
+export function Vote({ value, onVote }: { value?: number | null; onVote: (v: number | null) => void }) {
+  return (
+    <span className="flex">
+      <button className={"btn sm" + (value === 1 ? " primary" : "")} onClick={() => onVote(value === 1 ? null : 1)} aria-label="Mi piace">👍</button>
+      <button className={"btn sm" + (value === -1 ? " danger" : "")} onClick={() => onVote(value === -1 ? null : -1)} aria-label="Non mi piace">👎</button>
+    </span>
+  );
+}
+
+// ───── icone (tratto semplice) ─────
+const I = (d: string) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+);
+export const icons = {
+  home: I("M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"),
+  money: I("M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M6 7v10M18 7v10"),
+  people: I("M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M2 21v-1a6 6 0 0 1 12 0v1M16 3.5a4 4 0 0 1 0 7M18 14a5 5 0 0 1 4 5v2"),
+  cal: I("M4 5h16v16H4zM4 10h16M9 3v4M15 3v4"),
+  tasks: I("M9 6h12M9 12h12M9 18h12M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"),
+  more: I("M5 12h.01M12 12h.01M19 12h.01"),
+  radar: I("M12 12l7-7M21 12a9 9 0 1 1-9-9M17 12a5 5 0 1 1-5-5M12 12h.01"),
+  bulb: I("M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2"),
+  book: I("M4 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-5a3 3 0 0 0-3 3"),
+  bell: I("M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0"),
+  gear: I("M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3.6 14H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6V4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1"),
+};
+
+// ───── accesso ─────
+export function useSession() {
+  const [state, setState] = useState<"loading" | "in" | "out">(DEMO ? "in" : "loading");
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => setState(data.session ? "in" : "out"));
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setState(s ? "in" : "out"));
+    return () => data.subscription.unsubscribe();
+  }, []);
+  return state;
+}
+
+export function Login({ app }: { app: string }) {
+  const [email, setEmail] = useState("");
+  const [pw, setPw] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="login">
+      <form onSubmit={async (e) => {
+        e.preventDefault(); setBusy(true); setErr("");
+        const { error } = await supabase!.auth.signInWithPassword({ email, password: pw });
+        setBusy(false);
+        if (error) setErr("Email o password sbagliate.");
+      }}>
+        <div className="brand" style={{ fontSize: 44, marginBottom: 24 }}>{app}<i>.</i></div>
+        <Field label="Email"><input className="input" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
+        <Field label="Password"><input className="input" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} required /></Field>
+        {err && <p className="red small">{err}</p>}
+        <button className="btn primary block" disabled={busy}>{busy ? "Entro…" : "Entra"}</button>
+      </form>
+    </div>
+  );
+}
+
+// ───── Face ID: lucchetto sul telefono (WebAuthn, autenticatore del dispositivo) ─────
+const LOCK_KEY = "ojo-faceid";
+const getLock = () => { try { return localStorage.getItem(LOCK_KEY); } catch { return null; } };
+const b64 = (b: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(b)));
+const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const rnd = () => crypto.getRandomValues(new Uint8Array(32));
+
+export const faceId = {
+  enabled: () => !!getLock(),
+  supported: async () =>
+    !!window.PublicKeyCredential && (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable?.().catch(() => false)),
+  async enable(app: string) {
+    const cred = (await navigator.credentials.create({
+      publicKey: {
+        challenge: rnd(),
+        rp: { name: app },
+        user: { id: rnd(), name: app.toLowerCase(), displayName: app },
+        pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+        authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" },
+        timeout: 60000,
+      },
+    })) as PublicKeyCredential | null;
+    if (!cred) throw new Error("annullato");
+    localStorage.setItem(LOCK_KEY, b64(cred.rawId));
+  },
+  disable() { try { localStorage.removeItem(LOCK_KEY); } catch { /* */ } },
+  async check() {
+    const id = getLock();
+    if (!id) return true;
+    const ok = await navigator.credentials.get({
+      publicKey: { challenge: rnd(), allowCredentials: [{ type: "public-key", id: unb64(id) }], userVerification: "required", timeout: 60000 },
+    });
+    return !!ok;
+  },
+};
+
+export function FaceIdGate({ children }: { children: ReactNode }) {
+  const [locked, setLocked] = useState(faceId.enabled());
+  const unlock = useCallback(() => { faceId.check().then((ok) => ok && setLocked(false)).catch(() => {}); }, []);
+  useEffect(() => {
+    if (locked) unlock();
+    let hiddenAt = 0;
+    const v = () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (faceId.enabled() && Date.now() - hiddenAt > 60_000) { setLocked(true); unlock(); }
+    };
+    document.addEventListener("visibilitychange", v);
+    return () => document.removeEventListener("visibilitychange", v);
+  }, []); // eslint-disable-line
+  return (
+    <>
+      {children}
+      {locked && (
+        <div className="lock">
+          <div>
+            <div className="t-hero" style={{ marginBottom: 18 }}>🔒</div>
+            <button className="btn primary" onClick={unlock}>Sblocca con Face ID</button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ───── notifiche push ─────
+export async function enablePush(app: "regia" | "radar") {
+  const vapid = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) throw new Error("Su iPhone apri l'app dalla schermata Home, non da Safari.");
+  if (!vapid || !supabase) throw new Error("Notifiche non ancora configurate (manca la chiave).");
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") throw new Error("Permesso negato.");
+  const reg = await navigator.serviceWorker.ready;
+  const key = Uint8Array.from(atob(vapid.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(vapid.length / 4) * 4, "=")), (c) => c.charCodeAt(0));
+  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  const { data: u } = await supabase.auth.getUser();
+  const j = sub.toJSON();
+  const { error } = await supabase.from("push_subscriptions").upsert({ endpoint: j.endpoint, user_id: u.user?.id, app, subscription: j });
+  if (error) throw error;
+}
+
+export function registerSW(path: string) {
+  if ("serviceWorker" in navigator && !DEMO) navigator.serviceWorker.register(path).catch(() => {});
+}
+
+export const DemoBanner = () => (DEMO ? <p className="demo">Anteprima con dati di esempio: niente viene salvato online.</p> : null);

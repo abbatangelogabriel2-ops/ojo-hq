@@ -1,0 +1,111 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { seed } from "./seed";
+
+const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+
+export const DEMO = !URL || !KEY;
+export const supabase: SupabaseClient | null = DEMO ? null : createClient(URL!, KEY!, {
+  auth: { persistSession: true, autoRefreshToken: true },
+});
+
+export type Row = Record<string, any> & { id?: string };
+type Filter = [string, "eq" | "gte" | "lte" | "neq", any];
+export interface ListOpts { order?: string; asc?: boolean; filters?: Filter[]; limit?: number }
+
+// ───── Modalità anteprima: tutto in localStorage ─────
+const LS = "ojo-demo-v1";
+function load(): Record<string, Row[]> {
+  try {
+    const s = localStorage.getItem(LS);
+    if (s) return JSON.parse(s);
+  } catch { /* storage non disponibile */ }
+  const d = seed();
+  save(d);
+  return d;
+}
+function save(d: Record<string, Row[]>) {
+  try { localStorage.setItem(LS, JSON.stringify(d)); } catch { /* ignore */ }
+}
+let mem: Record<string, Row[]> | null = null;
+const store = () => (mem ??= load());
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
+
+function match(r: Row, f: Filter[]) {
+  return f.every(([k, op, v]) =>
+    op === "eq" ? r[k] === v : op === "neq" ? r[k] !== v : op === "gte" ? r[k] >= v : r[k] <= v);
+}
+
+const listeners = new Set<() => void>();
+export const onChange = (fn: () => void) => { listeners.add(fn); return () => listeners.delete(fn); };
+const emit = () => listeners.forEach((f) => f());
+
+export const db = {
+  async list<T = Row>(table: string, o: ListOpts = {}): Promise<T[]> {
+    if (supabase) {
+      let q: any = supabase.from(table).select("*");
+      for (const [k, op, v] of o.filters ?? []) q = q[op](k, v);
+      if (o.order) q = q.order(o.order, { ascending: o.asc ?? false });
+      if (o.limit) q = q.limit(o.limit);
+      const { data, error } = await q;
+      if (error) throw error;
+      return data as T[];
+    }
+    let rows = (store()[table] ?? []).filter((r) => match(r, o.filters ?? []));
+    if (o.order) {
+      const k = o.order, s = o.asc ? 1 : -1;
+      rows = [...rows].sort((a, b) => (a[k] > b[k] ? s : a[k] < b[k] ? -s : 0));
+    }
+    return (o.limit ? rows.slice(0, o.limit) : rows) as T[];
+  },
+  async get<T = Row>(table: string, id: string): Promise<T | null> {
+    if (supabase) {
+      const { data } = await supabase.from(table).select("*").eq("id", id).maybeSingle();
+      return data as T;
+    }
+    return ((store()[table] ?? []).find((r) => r.id === id) ?? null) as T;
+  },
+  async insert(table: string, row: Row): Promise<Row> {
+    if (supabase) {
+      const { data, error } = await supabase.from(table).insert(row).select().single();
+      if (error) throw error;
+      emit();
+      return data;
+    }
+    const r = { id: uid(), created_at: new Date().toISOString(), ...row };
+    (store()[table] ??= []).push(r);
+    save(store()); emit();
+    return r;
+  },
+  async update(table: string, id: string, patch: Row) {
+    if (supabase) {
+      const { error } = await supabase.from(table).update(patch).eq("id", id);
+      if (error) throw error;
+    } else {
+      const r = (store()[table] ?? []).find((x) => x.id === id);
+      if (r) Object.assign(r, patch);
+      save(store());
+    }
+    emit();
+  },
+  async remove(table: string, id: string) {
+    if (supabase) {
+      const { error } = await supabase.from(table).delete().eq("id", id);
+      if (error) throw error;
+    } else {
+      store()[table] = (store()[table] ?? []).filter((x) => x.id !== id);
+      save(store());
+    }
+    emit();
+  },
+  resetDemo() { try { localStorage.removeItem(LS); } catch { /* */ } mem = null; emit(); },
+};
+
+// ───── Accesso ─────
+export async function currentRole(): Promise<"admin" | "collab" | null> {
+  if (!supabase) return "admin";
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) return null;
+  const { data } = await supabase.from("profiles").select("role").eq("id", u.user.id).maybeSingle();
+  return (data?.role as any) ?? "collab";
+}
