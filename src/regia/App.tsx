@@ -538,6 +538,8 @@ function Invoices() {
 function Settings({ admin }: { admin: boolean }) {
   const [fid, setFid] = useState(faceId.enabled());
   const [can, setCan] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
+  const [pw, setPw] = useState("");
   useEffect(() => { faceId.supported().then((x) => setCan(!!x)); }, []);
   return (
     <>
@@ -555,10 +557,24 @@ function Settings({ admin }: { admin: boolean }) {
           <div className="grow"><div className="title">Notifiche</div><div className="sub">{admin ? "Appuntamenti, pagamenti, consegne, crediti, riepilogo del lunedì" : "Promemoria degli appuntamenti"}</div></div>
           <button className="btn sm" onClick={() => enablePush("regia").then(() => toast("Notifiche attive")).catch((e) => toast(e.message))}>Attiva</button>
         </div>
+        {!DEMO && <button className="row" onClick={() => setPwOpen(true)}><span className="grow title">Imposta o cambia password</span><span className="mute">›</span></button>}
         {DEMO
           ? <button className="row" onClick={() => { db.resetDemo(); toast("Anteprima azzerata"); }}><span className="grow title">Rimetti i dati di esempio</span></button>
           : <button className="row" onClick={() => supabase!.auth.signOut()}><span className="grow title red">Esci</span></button>}
       </div>
+      {pwOpen && (
+        <Sheet title="Password" onClose={() => setPwOpen(false)}>
+          <form onSubmit={async (e) => {
+            e.preventDefault();
+            if (pw.length < 8) { toast("Almeno 8 caratteri"); return; }
+            const { error } = await supabase!.auth.updateUser({ password: pw });
+            if (error) toast("Errore: " + error.message); else { toast("Password salvata"); setPw(""); setPwOpen(false); }
+          }}>
+            <input className="input" type="password" autoComplete="new-password" placeholder="Nuova password (almeno 8 caratteri)" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus />
+            <button className="btn primary block mt">Salva password</button>
+          </form>
+        </Sheet>
+      )}
       <p className="small mute mt">Per le notifiche su iPhone: apri REGIA dall'icona sulla schermata Home, non da Safari.</p>
     </>
   );

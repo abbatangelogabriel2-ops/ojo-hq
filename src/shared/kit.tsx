@@ -154,19 +154,38 @@ export function Login({ app }: { app: string }) {
   const [pw, setPw] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const sendLink = async () => {
+    if (!email) { setErr("Scrivi la tua email."); return; }
+    setBusy(true); setErr("");
+    const { error } = await supabase!.auth.signInWithOtp({
+      email, options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname },
+    });
+    setBusy(false);
+    if (error) setErr("Non riesco a mandare il link: controlla l'email o riprova tra qualche minuto.");
+    else setSent(true);
+  };
   return (
     <div className="login">
       <form onSubmit={async (e) => {
-        e.preventDefault(); setBusy(true); setErr("");
+        e.preventDefault();
+        if (!pw) { sendLink(); return; }
+        setBusy(true); setErr("");
         const { error } = await supabase!.auth.signInWithPassword({ email, password: pw });
         setBusy(false);
         if (error) setErr("Email o password sbagliate.");
       }}>
         <div className="brand" style={{ fontSize: 44, marginBottom: 24 }}>{app}<i>.</i></div>
-        <Field label="Email"><input className="input" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
-        <Field label="Password"><input className="input" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} required /></Field>
-        {err && <p className="red small">{err}</p>}
-        <button className="btn primary block" disabled={busy}>{busy ? "Entro…" : "Entra"}</button>
+        {sent ? (
+          <p>Ti ho mandato un link a <b>{email}</b>. Aprilo da questo telefono e sei dentro.</p>
+        ) : (
+          <>
+            <Field label="Email"><input className="input" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
+            <Field label="Password"><input className="input" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Lascia vuoto per ricevere un link" /></Field>
+            {err && <p className="red small">{err}</p>}
+            <button className="btn primary block" disabled={busy}>{busy ? "Un attimo…" : pw ? "Entra" : "Mandami il link per entrare"}</button>
+          </>
+        )}
       </form>
     </div>
   );
