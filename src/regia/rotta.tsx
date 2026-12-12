@@ -52,11 +52,11 @@ const LIGHT = {
 
 export function RottaCard() {
   const { p, recurring, r } = useRotta();
-  const pct = Math.min(100, Math.round((recurring / Math.max(1, r.leftLight.need)) * 100));
+  const pct = Math.min(100, Math.round((recurring / Math.max(1, r.goal.need)) * 100));
   return (
     <button className="card mt" style={{ width: "100%", textAlign: "left", cursor: "pointer", display: "block" }} onClick={() => go("/rotta")}>
       <div className="flex between"><span className="t-label">Rotta verso {eur(p.target)} puliti</span><span className="dot on" style={{ background: LIGHT[r.light].c }} /></div>
-      <div className="flex between mt"><b>{eur(recurring)} al mese firmati</b><span className="small mute">servono {eur(r.leftLight.need)}</span></div>
+      <div className="flex between mt"><b>{eur(recurring)} al mese firmati</b><span className="small mute">servono {eur(r.goal.need)}</span></div>
       <div className="bar mt"><i style={{ width: pct + "%" }} /></div>
       <div className="small mute mt">{r.gap > 0 ? `Mancano ${eur(r.gap)} al mese: circa ${r.clientsMissing} ${r.clientsMissing === 1 ? "cliente" : "clienti"}.` : "Canoni sufficienti per lasciare la pizzeria."}</div>
     </button>
@@ -67,6 +67,8 @@ export function Rotta() {
   const { p, save, recurring, costs, active, topShare, r } = useRotta();
   const [edit, setEdit] = useState(false);
   const L = LIGHT[r.light];
+  const extra = [p.office > 0 ? `ufficio ${eur(p.office)}` : "", p.saving > 0 ? `risparmio ${eur(p.saving)}` : "", "tasse"].filter(Boolean).join(", ");
+  const goalLabel = `${eur(p.target)} per vivere, dopo ${extra}`;
   const Line = ({ label, v, need }: { label: string; v: number; need: number }) => (
     <div className="row" style={{ cursor: "default" }}>
       <div className="grow"><div className="title">{label}</div><div className="sub">Per {eur(p.target)} puliti servono {eur(need)} al mese</div></div>
@@ -78,7 +80,7 @@ export function Rotta() {
       <div className="top"><button className="btn sm" onClick={() => go("/")}>‹ Oggi</button><button className="btn sm" onClick={() => setEdit(true)}>Numeri</button></div>
       <div className="brand">Rotta</div>
       <div className="card hl mt" style={{ borderColor: L.c }}>
-        <div className="t-label">Lasciare la pizzeria</div>
+        <div className="t-label">Traguardo: {goalLabel}</div>
         <div className="t-hero" style={{ fontSize: 30, margin: "8px 0", color: L.c }}>{L.t}</div>
         <div className="small mute">{L.s}</div>
       </div>
@@ -129,13 +131,14 @@ function RottaForm({ p, onSave, onClose }: { p: RottaParams; onSave: (v: Partial
       <form onSubmit={async (e) => {
         e.preventDefault();
         try {
-          await onSave({ target: num(r.target), office: num(r.office), ticket: num(r.ticket), cushion: num(r.cushion), cushionMonths: num(r.cushionMonths) || 3,
+          await onSave({ target: num(r.target), office: num(r.office), ticket: num(r.ticket), saving: num(r.saving), cushion: num(r.cushion), cushionMonths: num(r.cushionMonths) || 3,
             coeff: num(r.coeff) / 100, imposta: num(r.imposta) / 100, inpsRate: num(r.inpsRate) / 100, inpsMin: num(r.inpsMin), rid35: !!r.rid35 });
           toast("Rotta aggiornata"); onClose();
         } catch (err: any) { toast("Errore: " + (err.message ?? err)); }
       }}>
-        <div className="grid2">{F({ k: "target", label: "Netto che vuoi al mese (€)" })}{F({ k: "cushion", label: "Soldi da parte oggi (€)" })}</div>
+        <div className="grid2">{F({ k: "target", label: "Per vivere, al mese (€)" })}{F({ k: "cushionMonths", label: "Mesi da parte prima di lasciare" })}</div>
         <div className="grid2">{F({ k: "office", label: "Ufficio al mese (€)" })}{F({ k: "ticket", label: "Cliente medio al mese (€)" })}</div>
+        <div className="grid2">{F({ k: "saving", label: "Da mettere da parte al mese (€)" })}{F({ k: "cushion", label: "Soldi da parte oggi (€)" })}</div>
         <div className="grid2">{F({ k: "coeff", label: "Quota tassata (%)" })}{F({ k: "imposta", label: "Imposta (%)" })}</div>
         <div className="grid2">{F({ k: "inpsRate", label: "Contributi INPS (%)" })}{F({ k: "inpsMin", label: "Reddito minimo INPS (€)" })}</div>
         <label className="flex" style={{ margin: "6px 0 14px" }}>

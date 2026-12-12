@@ -182,18 +182,20 @@ const TOOLS: Tool[] = [
         c.from("recurring").select("amount,kind,activity,active").eq("active", true).eq("kind", "spesa"),
         c.from("settings").select("value").eq("key", "rotta").maybeSingle(),
       ]);
-      const p = { target: 2000, coeff: 0.78, imposta: 0.05, inpsRate: 0.2448, inpsMin: 18808, rid35: false, office: 800, ticket: 600, cushion: 0, cushionMonths: 3, ...(st?.value ?? {}) };
+      const p = { target: 2000, coeff: 0.78, imposta: 0.05, inpsRate: 0.2448, inpsMin: 18808, rid35: false, office: 800, ticket: 600, saving: 300, cushion: 0, cushionMonths: 3, ...(st?.value ?? {}) };
       const R = (cl ?? []).reduce((x, y) => x + Number(y.monthly_value || 0), 0);
       const costs = (rec ?? []).filter((r) => r.activity !== "Pizzeria").reduce((x, y) => x + Number(y.amount), 0);
       const tax = (r: number, left: boolean) => { const inc = r * 12 * p.coeff; if (!left) return (p.imposta * inc) / 12; const inps = Math.max(inc, p.inpsMin) * p.inpsRate * (p.rid35 ? 0.65 : 1); return (inps + p.imposta * Math.max(0, inc - inps)) / 12; };
       const net = (r: number, k: number, left: boolean) => r - k - tax(r, left);
-      const need = (k: number, left: boolean) => { let lo = 0, hi = 50000; for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (net(m, k, left) < p.target) lo = m; else hi = m; } return Math.ceil(hi / 10) * 10; };
-      const nl = net(R, costs, true), cushionNeed = Math.round((costs + p.target) * p.cushionMonths);
+      const disp = (r: number, k: number, left: boolean) => net(r, k, left) - p.saving;
+      const need = (k: number, left: boolean) => { let lo = 0, hi = 50000; for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (disp(m, k, left) < p.target) lo = m; else hi = m; } return Math.ceil(hi / 10) * 10; };
+      const nl = disp(R, costs + p.office, true), cushionNeed = Math.round((costs + p.office + p.target) * p.cushionMonths);
       return {
         traguardo_netto_mese: eur(p.target), canoni_firmati: eur(R), clienti_attivi: (cl ?? []).map((x) => `${x.name} ${eur(Number(x.monthly_value || 0))}`), costi_fissi: eur(costs),
-        netto_oggi_con_pizzeria: eur(net(R, costs, false)), netto_senza_pizzeria: eur(nl), netto_senza_pizzeria_con_ufficio: eur(net(R, costs + p.office, true)),
+        disponibile_oggi_con_pizzeria: eur(disp(R, costs, false)), disponibile_senza_pizzeria_con_ufficio: eur(nl),
         canoni_che_servono_senza_pizzeria: eur(need(costs, true)), canoni_che_servono_con_ufficio: eur(need(costs + p.office, true)),
-        mancano: eur(Math.max(0, need(costs, true) - R)), soldi_da_parte: `${eur(p.cushion)} su ${eur(cushionNeed)}`,
+        mancano: eur(Math.max(0, need(costs + p.office, true) - R)), soldi_da_parte: `${eur(p.cushion)} su ${eur(cushionNeed)}`,
+        traguardo: `${eur(p.target)} per vivere, dopo ufficio ${eur(p.office)}, tasse e risparmio ${eur(p.saving)}`,
         semaforo: nl >= p.target && p.cushion >= cushionNeed ? "verde: può dare il preavviso" : nl >= p.target * 0.75 ? "giallo: quasi, tenere lo stipendio" : "rosso: non lasciare ancora",
       };
     },
@@ -208,11 +210,12 @@ const TOOLS: Tool[] = [
   },
   {
     name: "imposta_rotta", description: "Cambia i numeri della Rotta: traguardo netto, soldi da parte, costo ufficio, cliente medio, riduzione 35%.",
-    inputSchema: { type: "object", properties: { traguardo: N("Netto al mese"), soldi_da_parte: N("Euro"), ufficio: N("Euro al mese"), cliente_medio: N("Euro al mese"), riduzione_35: { type: "boolean" } } },
+    inputSchema: { type: "object", properties: { traguardo: N("Da vivere al mese"), risparmio: N("Da mettere da parte al mese"), soldi_da_parte: N("Euro"), ufficio: N("Euro al mese"), cliente_medio: N("Euro al mese"), riduzione_35: { type: "boolean" } } },
     async run(a, c) {
       const { data: st } = await c.from("settings").select("value").eq("key", "rotta").maybeSingle();
       const v: any = { ...(st?.value ?? {}) };
       if (a.traguardo != null) v.target = a.traguardo;
+      if (a.risparmio != null) v.saving = a.risparmio;
       if (a.soldi_da_parte != null) v.cushion = a.soldi_da_parte;
       if (a.ufficio != null) v.office = a.ufficio;
       if (a.cliente_medio != null) v.ticket = a.cliente_medio;
