@@ -28,6 +28,22 @@ export function useRotta() {
   return { p, save, recurring, costs, active: active.length, topShare: recurring ? top / recurring : 0, r: rotta(recurring, costs, p) };
 }
 
+/** Mette in REGIA i dati di partenza (clienti e spese fisse) senza doppioni: un tocco invece di dieci minuti. */
+export async function loadStarter() {
+  const [clients, rec] = await Promise.all([db.list("clients"), db.list("recurring")]);
+  const has = (rows: Row[], needle: string) => rows.some((r) => `${r.name ?? ""} ${r.business ?? ""} ${r.note ?? ""}`.toLowerCase().includes(needle));
+  const C: [string, Row][] = [
+    ["martinelli", { name: "Gaia Martinelli", business: "Vivai Martinelli, Traona", stage: "attivo", monthly_value: 870, instagram: "@vivai_martinelli.traona", next_step: "A febbraio proporre il contratto annuale" }],
+    ["pentapack", { name: "Pentapack", business: "Castione Andevenno", stage: "attivo", monthly_value: 590, next_step: "Prova di 3 mesi da gennaio: raccogliere i numeri per il rinnovo" }],
+    ["andrea", { name: "Andrea", business: "Falegnameria", stage: "preventivo", monthly_value: 300, instagram: "@andrea_armanasco", next_step: "Messaggio di riattivazione: solo l'agente dei preventivi" }],
+  ];
+  const S: [string, number][] = [["Higgsfield", 414], ["Claude", 150], ["Fiscozen", 50]];
+  let n = 0;
+  for (const [k, row] of C) if (!has(clients, k)) { await db.insert("clients", row); n++; }
+  for (const [note, amount] of S) if (!has(rec, note.toLowerCase())) { await db.insert("recurring", { kind: "spesa", amount, note, activity: "Studio", day_of_month: 5, active: true }); n++; }
+  return n;
+}
+
 const LIGHT = {
   verde: { c: "var(--venom)", t: "Puoi dare il preavviso", s: "Il traguardo è coperto anche senza stipendio e hai i soldi da parte." },
   giallo: { c: "var(--amber)", t: "Ci sei quasi: non ancora", s: "Tieni lo stipendio. Se puoi, scendi a 40 ore e spingi le vendite." },
@@ -76,6 +92,11 @@ export function Rotta() {
         <Line label="Senza pizzeria, senza ufficio" v={r.leftLight.net} need={r.leftLight.need} />
         <Line label={`Senza pizzeria, con ufficio da ${eur(p.office)}`} v={r.leftOffice.net} need={r.leftOffice.need} />
       </div>
+      {(costs === 0 || recurring === 0) && (
+        <button className="btn primary block mt" onClick={() => loadStarter().then((n) => toast(n ? `Aggiunte ${n} voci: controllale` : "C'era già tutto")).catch((e) => toast("Errore: " + (e.message ?? e)))}>
+          Carica i miei dati di partenza
+        </button>
+      )}
       {costs === 0 && <p className="small" style={{ color: "var(--amber)" }}>Non hai ancora voci fisse di spesa: aggiungile in Soldi (Higgsfield, Claude, Fiscozen), altrimenti la Rotta è troppo ottimista.</p>}
       {recurring === 0 && <p className="small" style={{ color: "var(--amber)" }}>Nessun cliente in fase «Attivo» con un valore al mese: mettili in Clienti.</p>}
       <p className="small mute">Conta solo i canoni dei clienti in fase «Attivo» e le voci fisse di spesa. Lo stipendio non è contato.</p>
