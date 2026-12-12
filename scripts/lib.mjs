@@ -4,7 +4,8 @@ import webpush from "web-push";
 
 export const env = (k, req = true) => {
   const v = process.env[k];
-  if (req && !v) { console.error(`Manca il secret ${k}`); process.exit(1); }
+  // Senza chiavi il motore si ferma con un avviso, non con un errore: niente email di "run failed" ogni ora.
+  if (req && !v) { console.log(`::warning::Manca il secret ${k}: motore in pausa finché non lo aggiungi (GitHub → Settings → Secrets and variables → Actions).`); process.exit(0); }
   return v;
 };
 

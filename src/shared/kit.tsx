@@ -4,8 +4,15 @@ import { db, DEMO, onChange, supabase, type ListOpts, type Row } from "./db";
 // ───── formati ─────
 export const eur = (n: number, dec = 0) =>
   new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: dec, minimumFractionDigits: dec }).format(n || 0);
-export const today = () => new Date().toISOString().slice(0, 10);
-export const thisMonth = () => new Date().toISOString().slice(0, 7);
+// Data e mese del telefono (ora locale): con toISOString dopo mezzanotte risultava ancora "ieri".
+const p2 = (n: number) => String(n).padStart(2, "0");
+export const ymd = (d: Date) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+export const today = () => ymd(new Date());
+export const thisMonth = () => today().slice(0, 7);
+/** Ultimo giorno vero del mese ("2027-02" → "2027-02-28"): il database rifiuta date come il 31 novembre. */
+export const monthEnd = (m: string) => { const [y, mo] = m.split("-").map(Number); return `${m}-${p2(new Date(y, mo, 0).getDate())}`; };
+export const shiftMonth = (m: string, n: number) => { const [y, mo] = m.split("-").map(Number); const d = new Date(y, mo - 1 + n, 1); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}`; };
+export const num = (v: any) => { const n = Number(String(v ?? "").replace(/\s/g, "").replace(",", ".")); return Number.isFinite(n) ? n : 0; };
 export const fmtDay = (s: string) =>
   new Date(s.length === 10 ? s + "T12:00:00" : s).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" });
 export const fmtTime = (s: string) => new Date(s).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });

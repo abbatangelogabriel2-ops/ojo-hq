@@ -7,6 +7,7 @@ const db = () => createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SE
 
 const romeDate = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(d);
 const eur = (n: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(n);
+const monthEnd = (m: string) => { const [y, mo] = m.split("-").map(Number); return `${m}-${String(new Date(y, mo, 0).getDate()).padStart(2, "0")}`; };
 const S = (description: string) => ({ type: "string", description });
 const N = (description: string) => ({ type: "number", description });
 
@@ -30,7 +31,7 @@ const TOOLS: Tool[] = [
     inputSchema: { type: "object", properties: { mese: S("Mese AAAA-MM, vuoto = questo mese") } },
     async run(a, c) {
       const m = a.mese || romeDate().slice(0, 7);
-      const { data } = await c.from("transactions").select("*").gte("date", m + "-01").lte("date", m + "-31");
+      const { data } = await c.from("transactions").select("*").gte("date", m + "-01").lte("date", monthEnd(m));
       const by: Record<string, { entrate: number; spese: number }> = {};
       let inc = 0, out = 0;
       for (const t of data ?? []) {
@@ -173,6 +174,55 @@ const TOOLS: Tool[] = [
     },
   },
   {
+    name: "rotta", description: "La Rotta di Gabriel: canoni firmati, costi fissi, quanto gli resta pulito al mese oggi e se lasciasse la pizzeria, quanto manca al traguardo e il semaforo per dare il preavviso. Sono stime da forfettario.",
+    inputSchema: { type: "object", properties: {} },
+    async run(_a, c) {
+      const [{ data: cl }, { data: rec }, { data: st }] = await Promise.all([
+        c.from("clients").select("name,monthly_value").eq("stage", "attivo"),
+        c.from("recurring").select("amount,kind,activity,active").eq("active", true).eq("kind", "spesa"),
+        c.from("settings").select("value").eq("key", "rotta").maybeSingle(),
+      ]);
+      const p = { target: 2000, coeff: 0.78, imposta: 0.05, inpsRate: 0.2448, inpsMin: 18808, rid35: false, office: 800, ticket: 600, cushion: 0, cushionMonths: 3, ...(st?.value ?? {}) };
+      const R = (cl ?? []).reduce((x, y) => x + Number(y.monthly_value || 0), 0);
+      const costs = (rec ?? []).filter((r) => r.activity !== "Pizzeria").reduce((x, y) => x + Number(y.amount), 0);
+      const tax = (r: number, left: boolean) => { const inc = r * 12 * p.coeff; if (!left) return (p.imposta * inc) / 12; const inps = Math.max(inc, p.inpsMin) * p.inpsRate * (p.rid35 ? 0.65 : 1); return (inps + p.imposta * Math.max(0, inc - inps)) / 12; };
+      const net = (r: number, k: number, left: boolean) => r - k - tax(r, left);
+      const need = (k: number, left: boolean) => { let lo = 0, hi = 50000; for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (net(m, k, left) < p.target) lo = m; else hi = m; } return Math.ceil(hi / 10) * 10; };
+      const nl = net(R, costs, true), cushionNeed = Math.round((costs + p.target) * p.cushionMonths);
+      return {
+        traguardo_netto_mese: eur(p.target), canoni_firmati: eur(R), clienti_attivi: (cl ?? []).map((x) => `${x.name} ${eur(Number(x.monthly_value || 0))}`), costi_fissi: eur(costs),
+        netto_oggi_con_pizzeria: eur(net(R, costs, false)), netto_senza_pizzeria: eur(nl), netto_senza_pizzeria_con_ufficio: eur(net(R, costs + p.office, true)),
+        canoni_che_servono_senza_pizzeria: eur(need(costs, true)), canoni_che_servono_con_ufficio: eur(need(costs + p.office, true)),
+        mancano: eur(Math.max(0, need(costs, true) - R)), soldi_da_parte: `${eur(p.cushion)} su ${eur(cushionNeed)}`,
+        semaforo: nl >= p.target && p.cushion >= cushionNeed ? "verde: può dare il preavviso" : nl >= p.target * 0.75 ? "giallo: quasi, tenere lo stipendio" : "rosso: non lasciare ancora",
+      };
+    },
+  },
+  {
+    name: "da_ricontattare", description: "Potenziali clienti (contattato o preventivo) fermi da 4 giorni o più, da risentire.",
+    inputSchema: { type: "object", properties: {} },
+    async run(_a, c) {
+      const { data } = await c.from("clients").select("name,business,stage,monthly_value,next_step,updated_at").in("stage", ["contattato", "preventivo"]).lte("updated_at", new Date(Date.now() - 4 * 864e5).toISOString()).order("updated_at");
+      return (data ?? []).map((x) => ({ ...x, giorni_fermo: Math.floor((Date.now() - new Date(x.updated_at).getTime()) / 864e5) }));
+    },
+  },
+  {
+    name: "imposta_rotta", description: "Cambia i numeri della Rotta: traguardo netto, soldi da parte, costo ufficio, cliente medio, riduzione 35%.",
+    inputSchema: { type: "object", properties: { traguardo: N("Netto al mese"), soldi_da_parte: N("Euro"), ufficio: N("Euro al mese"), cliente_medio: N("Euro al mese"), riduzione_35: { type: "boolean" } } },
+    async run(a, c) {
+      const { data: st } = await c.from("settings").select("value").eq("key", "rotta").maybeSingle();
+      const v: any = { ...(st?.value ?? {}) };
+      if (a.traguardo != null) v.target = a.traguardo;
+      if (a.soldi_da_parte != null) v.cushion = a.soldi_da_parte;
+      if (a.ufficio != null) v.office = a.ufficio;
+      if (a.cliente_medio != null) v.ticket = a.cliente_medio;
+      if (a.riduzione_35 != null) v.rid35 = a.riduzione_35;
+      const { error } = await c.from("settings").upsert({ key: "rotta", value: v });
+      if (error) throw error;
+      return "Rotta aggiornata.";
+    },
+  },
+  {
     name: "obiettivi", description: "Obiettivi del mese e a che punto è Gabriel.",
     inputSchema: { type: "object", properties: { mese: S("AAAA-MM") } },
     async run(a, c) {
@@ -195,7 +245,7 @@ function authorized(req: VercelRequest) {
 async function handle(msg: any) {
   const { id, method, params } = msg;
   if (method === "initialize")
-    return ok(id, { protocolVersion: params?.protocolVersion ?? "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "regia-radar", version: "1.0.0" }, instructions: "REGIA è il centro di controllo di Gabriel (soldi, clienti, agenda, lavori, obiettivi, crediti AI). RADAR è il suo algoritmo dei trend. Le date sono in ora italiana." });
+    return ok(id, { protocolVersion: params?.protocolVersion ?? "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "regia-radar", version: "1.0.0" }, instructions: "REGIA è il centro di controllo di Gabriel (soldi, clienti, agenda, lavori, obiettivi, crediti AI). Per sapere a che punto è con il piano usa lo strumento rotta; per chi deve risentire usa da_ricontattare. RADAR è il suo algoritmo dei trend. Le date sono in ora italiana." });
   if (method === "ping") return ok(id, {});
   if (method === "tools/list") return ok(id, { tools: TOOLS.map(({ run, ...t }) => t) });
   if (method === "tools/call") {

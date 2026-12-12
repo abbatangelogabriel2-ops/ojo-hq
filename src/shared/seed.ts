@@ -1,19 +1,20 @@
 // Dati di esempio, usati solo nell'anteprima (senza database collegato).
 const d = (offset: number) => {
   const x = new Date(); x.setDate(x.getDate() + offset);
-  return x.toISOString().slice(0, 10);
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
 };
 const at = (offset: number, h: number, m = 0) => {
   const x = new Date(); x.setDate(x.getDate() + offset); x.setHours(h, m, 0, 0);
   return x.toISOString();
 };
-const month = new Date().toISOString().slice(0, 7);
+const month = d(0).slice(0, 7);
 
 export function seed() {
   return {
     clients: [
-      { id: "c-gaia", name: "Gaia Martinelli", business: "Vivai Martinelli, Traona", stage: "attivo", monthly_value: 700, instagram: "@vivai_martinelli.traona", next_step: "Reel settimanale del vivaio", created_at: at(-40, 10) },
-      { id: "c-andrea", name: "Andrea", business: "Falegnameria", stage: "preventivo", monthly_value: 2000, instagram: "@andrea_armanasco", next_step: "Risposta sulla proposta", created_at: at(-30, 10) },
+      { id: "c-gaia", name: "Gaia Martinelli", business: "Vivai Martinelli, Traona", stage: "attivo", monthly_value: 870, instagram: "@vivai_martinelli.traona", next_step: "Reel settimanale del vivaio", created_at: at(-40, 10) },
+      { id: "c-penta", name: "Pentapack", business: "Castione Andevenno", stage: "attivo", monthly_value: 590, next_step: "Riprese di gennaio in una uscita", created_at: at(-10, 10) },
+      { id: "c-andrea", name: "Andrea", business: "Falegnameria", stage: "preventivo", monthly_value: 300, instagram: "@andrea_armanasco", next_step: "Riparto dal solo agente dei preventivi", created_at: at(-30, 10), updated_at: at(-9, 10) },
       { id: "c-bar", name: "Bar di esempio", business: "Bar a Bormio", stage: "contattato", next_step: "Prima chiamata", created_at: at(-3, 10) },
     ],
     events: [
@@ -28,8 +29,10 @@ export function seed() {
       { id: "t4", date: d(-1), kind: "entrata", amount: 1450, activity: "Pizzeria", note: "Stipendio" },
     ],
     recurring: [
-      { id: "r1", kind: "spesa", amount: 49, activity: "Studio", note: "Higgsfield", day_of_month: 5, active: true, last_run: d(0) },
-      { id: "r2", kind: "entrata", amount: 700, activity: "Studio", note: "Vivai Martinelli", day_of_month: 1, client_id: "c-gaia", active: true, last_run: d(0) },
+      { id: "r1", kind: "spesa", amount: 414, activity: "Studio", note: "Higgsfield", day_of_month: 5, active: true, last_run: d(0) },
+      { id: "r3", kind: "spesa", amount: 150, activity: "Studio", note: "Claude", day_of_month: 5, active: true, last_run: d(0) },
+      { id: "r4", kind: "spesa", amount: 50, activity: "Studio", note: "Fiscozen", day_of_month: 5, active: true, last_run: d(0) },
+      { id: "r2", kind: "entrata", amount: 870, activity: "Studio", note: "Vivai Martinelli", day_of_month: 1, client_id: "c-gaia", active: true, last_run: d(0) },
     ],
     tasks: [
       { id: "k1", title: "Reel vivaio: stelle di Natale", status: "in_corso", kind: "reel", channel: "Instagram", due: d(3), client_id: "c-gaia" },

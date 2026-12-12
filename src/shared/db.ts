@@ -83,7 +83,7 @@ export const db = {
       if (error) throw error;
     } else {
       const r = (store()[table] ?? []).find((x) => x.id === id);
-      if (r) Object.assign(r, patch);
+      if (r) Object.assign(r, patch, table === "clients" ? { updated_at: new Date().toISOString() } : {});
       save(store());
     }
     emit();
@@ -94,6 +94,27 @@ export const db = {
       if (error) throw error;
     } else {
       store()[table] = (store()[table] ?? []).filter((x) => x.id !== id);
+      save(store());
+    }
+    emit();
+  },
+  /** Valori salvati per chiave (tabella settings): parametri della Rotta, spunte del piano. */
+  async getSetting<T = any>(key: string, fallback: T): Promise<T> {
+    if (supabase) {
+      const { data } = await supabase.from("settings").select("value").eq("key", key).maybeSingle();
+      return (data?.value as T) ?? fallback;
+    }
+    const r = (store().settings ?? []).find((x) => x.key === key);
+    return (r?.value as T) ?? fallback;
+  },
+  async setSetting(key: string, value: any) {
+    if (supabase) {
+      const { error } = await supabase.from("settings").upsert({ key, value });
+      if (error) throw error;
+    } else {
+      const rows = (store().settings ??= []);
+      const r = rows.find((x) => x.key === key);
+      if (r) r.value = value; else rows.push({ key, value });
       save(store());
     }
     emit();

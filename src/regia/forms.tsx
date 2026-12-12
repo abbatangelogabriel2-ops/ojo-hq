@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { db, type Row } from "../shared/db";
-import { DangerButton, Field, Seg, Sheet, today, toast, toLocalInput, useList } from "../shared/kit";
+import { DangerButton, Field, num, Seg, Sheet, thisMonth, today, toast, toLocalInput, useList } from "../shared/kit";
 
 export const ACTIVITIES = ["Studio", "Pizzeria", "TikTok Shop", "Musica", "Altro"];
 export const STAGES: [string, string][] = [
@@ -41,7 +41,7 @@ export function TxForm({ initial, kind = "entrata", onClose }: { initial?: Row; 
   const set = (k: string, v: any) => setR({ ...r, [k]: v });
   return (
     <Sheet title={initial ? "Modifica movimento" : r.kind === "entrata" ? "Nuova entrata" : "Nuova spesa"} onClose={onClose}>
-      <form onSubmit={(e) => { e.preventDefault(); persist("transactions", initial, { ...r, amount: Number(String(r.amount).replace(",", ".")) }, onClose, r.kind === "entrata" ? "Entrata segnata" : "Spesa segnata"); }}>
+      <form onSubmit={(e) => { e.preventDefault(); persist("transactions", initial, { ...r, amount: num(r.amount) }, onClose, r.kind === "entrata" ? "Entrata segnata" : "Spesa segnata"); }}>
         <Seg value={r.kind} options={[["entrata", "Entrata"], ["spesa", "Spesa"]]} onChange={(v) => set("kind", v)} />
         <input className="amount-input" inputMode="decimal" placeholder="0 €" value={r.amount} onChange={(e) => set("amount", e.target.value)} required autoFocus aria-label="Importo" />
         <Field label="Per cosa"><input className="input" placeholder="Es. acconto video" value={r.note ?? ""} onChange={(e) => set("note", e.target.value)} /></Field>
@@ -65,7 +65,7 @@ export function RecurringForm({ initial, onClose }: { initial?: Row; onClose: ()
   const set = (k: string, v: any) => setR({ ...r, [k]: v });
   return (
     <Sheet title={initial ? "Modifica fissa" : "Nuova voce fissa"} onClose={onClose}>
-      <form onSubmit={(e) => { e.preventDefault(); persist("recurring", initial, { ...r, amount: Number(String(r.amount).replace(",", ".")), day_of_month: Number(r.day_of_month) }, onClose, "Voce fissa salvata"); }}>
+      <form onSubmit={(e) => { e.preventDefault(); persist("recurring", initial, { ...r, amount: num(r.amount), day_of_month: Number(r.day_of_month) }, onClose, "Voce fissa salvata"); }}>
         <Seg value={r.kind} options={[["spesa", "Spesa fissa"], ["entrata", "Entrata fissa"]]} onChange={(v) => set("kind", v)} />
         <input className="amount-input" inputMode="decimal" placeholder="0 €" value={r.amount} onChange={(e) => set("amount", e.target.value)} required aria-label="Importo" />
         <Field label="Nome"><input className="input" placeholder="Es. Higgsfield" value={r.note} onChange={(e) => set("note", e.target.value)} required /></Field>
@@ -129,7 +129,7 @@ export function ClientForm({ initial, onClose }: { initial?: Row; onClose: () =>
   const set = (k: string, v: any) => setR({ ...r, [k]: v });
   return (
     <Sheet title={initial ? "Modifica cliente" : "Nuovo cliente"} onClose={onClose}>
-      <form onSubmit={(e) => { e.preventDefault(); persist("clients", initial, { ...r, monthly_value: r.monthly_value === "" || r.monthly_value == null ? null : Number(r.monthly_value) }, onClose, "Cliente salvato"); }}>
+      <form onSubmit={(e) => { e.preventDefault(); persist("clients", initial, { ...r, monthly_value: r.monthly_value === "" || r.monthly_value == null ? null : num(r.monthly_value) }, onClose, "Cliente salvato"); }}>
         <Field label="Nome"><input className="input" placeholder="Es. Gaia Martinelli" value={r.name} onChange={(e) => set("name", e.target.value)} required autoFocus /></Field>
         <Field label="Attività"><input className="input" placeholder="Es. Vivai Martinelli, Traona" value={r.business ?? ""} onChange={(e) => set("business", e.target.value)} /></Field>
         <Field label="Fase"><div className="chips">{STAGES.map(([v, l]) => <button type="button" key={v} className={"chip" + (r.stage === v ? " on" : "")} onClick={() => set("stage", v)}>{l}</button>)}</div></Field>
@@ -149,11 +149,11 @@ export function ClientForm({ initial, onClose }: { initial?: Row; onClose: () =>
 }
 
 export function GoalForm({ initial, onClose }: { initial?: Row; onClose: () => void }) {
-  const [r, setR] = useState<Row>(initial ?? { month: new Date().toISOString().slice(0, 7), title: "", target: "", current: 0, unit: "" });
+  const [r, setR] = useState<Row>(initial ?? { month: thisMonth(), title: "", target: "", current: 0, unit: "" });
   const set = (k: string, v: any) => setR({ ...r, [k]: v });
   return (
     <Sheet title={initial ? "Modifica obiettivo" : "Nuovo obiettivo"} onClose={onClose}>
-      <form onSubmit={(e) => { e.preventDefault(); persist("goals", initial, { ...r, target: Number(r.target), current: Number(r.current) }, onClose, "Obiettivo salvato"); }}>
+      <form onSubmit={(e) => { e.preventDefault(); persist("goals", initial, { ...r, target: num(r.target), current: num(r.current) }, onClose, "Obiettivo salvato"); }}>
         <Field label="Obiettivo"><input className="input" placeholder="Es. 2 nuovi clienti" value={r.title} onChange={(e) => set("title", e.target.value)} required autoFocus /></Field>
         <div className="grid2">
           <Field label="Arrivato a"><input className="input" inputMode="decimal" value={r.current} onChange={(e) => set("current", e.target.value)} /></Field>
@@ -199,7 +199,7 @@ export function InvoiceForm({ initial, onClose }: { initial?: Row; onClose: () =
   const set = (k: string, v: any) => setR({ ...r, [k]: v });
   return (
     <Sheet title={initial ? "Fattura " + (initial.number || "") : "Nuova fattura"} onClose={onClose}>
-      <form onSubmit={(e) => { e.preventDefault(); persist("invoices", initial, { ...r, amount: Number(String(r.amount).replace(",", ".")), due: r.due || null }, onClose, "Fattura salvata"); }}>
+      <form onSubmit={(e) => { e.preventDefault(); persist("invoices", initial, { ...r, amount: num(r.amount), due: r.due || null }, onClose, "Fattura salvata"); }}>
         <Field label="Cliente"><ClientSelect value={r.client_id} onChange={(v) => set("client_id", v)} /></Field>
         <Field label="Descrizione"><input className="input" placeholder="Es. contenuti organici dicembre" value={r.description} onChange={(e) => set("description", e.target.value)} required /></Field>
         <div className="grid2">

@@ -41,6 +41,10 @@ if (now.hour === 8) {
   const low = (cr ?? []).filter((c) => c.low_at != null && Number(c.balance) <= Number(c.low_at));
   if (low.length) await push(db, { title: "Crediti AI bassi", body: low.map((c) => `${c.tool}: ${c.balance}`).join(" · "), url: "./#/altro/crediti", tag: "credits" }, { app: "regia" });
 
+  // potenziali clienti fermi da 4 giorni o più: una vendita si chiude con il secondo e il terzo messaggio
+  const { data: cold } = await db.from("clients").select("name,updated_at").in("stage", ["contattato", "preventivo"]).lte("updated_at", new Date(Date.now() - 4 * 864e5).toISOString());
+  if (cold?.length) await push(db, { title: `Da ricontattare: ${cold.length}`, body: cold.slice(0, 4).map((c) => c.name).join(" · "), url: "./#/", tag: "cold" }, { app: "regia" });
+
   if (now.weekday === "Mon") {
     const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
     const { data: tx } = await db.from("transactions").select("kind,amount").gte("date", weekAgo).lt("date", now.date);

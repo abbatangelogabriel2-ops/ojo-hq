@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { currentRole, db, DEMO, supabase, type Row } from "../shared/db";
 import {
-  DemoBanner, enablePush, eur, faceId, FaceIdGate, fmtDay, fmtTime, go, icons, Login, Sheet, Tabs, thisMonth, toast, Toaster,
-  today, useList, useRoute, useSession,
+  DemoBanner, enablePush, eur, faceId, FaceIdGate, fmtDay, fmtTime, go, icons, Login, monthEnd, Sheet, shiftMonth, Tabs, thisMonth, toast, Toaster,
+  today, useList, useRoute, useSession, ymd,
 } from "../shared/kit";
+import { daysSince, Messaggi, Piano, Rotta, RottaCard, toCall } from "./rotta";
 import {
   ClientForm, CreditForm, EventForm, EVENT_KIND, GoalForm, InvoiceForm, RecurringForm, STAGES, TASK_KIND, TASK_STATUS, TaskForm, TxForm,
 } from "./forms";
@@ -59,6 +60,9 @@ function Shell({ admin }: { admin: boolean }) {
     case "clienti": screen = p[1] ? <ClientDetail id={p[1]} admin={admin} /> : <Clients filter={route.q.get("f")} />; break;
     case "agenda": screen = <Agenda />; break;
     case "lavori": screen = <Work />; break;
+    case "rotta": screen = <Rotta />; break;
+    case "piano": screen = <Piano />; break;
+    case "messaggi": screen = <Messaggi />; break;
     case "altro":
       screen = p[1] === "obiettivi" ? <Goals /> : p[1] === "crediti" ? <Credits /> : p[1] === "fatture" ? <Invoices />
         : p[1] === "impostazioni" ? <Settings admin={admin} /> : <More admin={admin} />;
@@ -116,7 +120,7 @@ function Shell({ admin }: { admin: boolean }) {
 
 // ───────── helpers ─────────
 function useMonthMoney(month: string) {
-  const { rows } = useList("transactions", { filters: [["date", "gte", month + "-01"], ["date", "lte", month + "-31"]], order: "date" });
+  const { rows } = useList("transactions", { filters: [["date", "gte", month + "-01"], ["date", "lte", monthEnd(month)]], order: "date" });
   return useMemo(() => {
     const inc = rows.filter((t: Row) => t.kind === "entrata").reduce((s, t: Row) => s + Number(t.amount), 0);
     const out = rows.filter((t: Row) => t.kind === "spesa").reduce((s, t: Row) => s + Number(t.amount), 0);
@@ -168,8 +172,9 @@ function Home() {
   const { rows: credits } = useList("credits");
   const { rows: ideas } = useList("ideas", { filters: [["date", "eq", today()]], limit: 1 });
   const low = credits.filter((c: Row) => c.low_at != null && Number(c.balance) <= Number(c.low_at));
-  const due = tasks.filter((t: Row) => t.due && t.due <= new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10)).slice(0, 4);
+  const due = tasks.filter((t: Row) => t.due && t.due <= ymd(new Date(Date.now() + 3 * 864e5))).slice(0, 4);
   const h = new Date().getHours();
+  const call = toCall(clients as Row[]);
   return (
     <>
       <div className="top">
@@ -182,6 +187,7 @@ function Home() {
         <div className="t-hero" style={{ margin: "8px 0", color: m.net >= 0 ? "var(--venom)" : "var(--red)" }}>{eur(m.net)}</div>
         <div className="small mute">Entrate {eur(m.inc)} · Spese {eur(m.out)}</div>
       </button>
+      <RottaCard />
       {low.length > 0 && (
         <div className="card mt" style={{ borderColor: "var(--amber)" }} onClick={() => go("/altro/crediti")}>
           <span className="pill a">Crediti bassi</span>
@@ -192,6 +198,20 @@ function Home() {
       <div className="rows">
         {events.length ? events.map((e: Row) => <EventRow key={e.id} e={e} clients={clients} />) : <div className="empty">Niente oggi e domani.</div>}
       </div>
+      {call.length > 0 && (
+        <>
+          <div className="t-h2">Da ricontattare</div>
+          <div className="rows">
+            {call.slice(0, 5).map((c: Row) => (
+              <button className="row" key={c.id} onClick={() => go("/clienti/" + c.id)}>
+                <span className="dot" style={{ background: "var(--amber)" }} />
+                <div className="grow"><div className="title">{c.name}</div><div className="sub">{[c.business, c.next_step].filter(Boolean).join(" · ")}</div></div>
+                <span className="pill a">{daysSince(c.updated_at ?? c.created_at)} giorni</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       <div className="t-h2">Da consegnare</div>
       <div className="rows">
         {due.length ? due.map((t: Row) => <TaskRow key={t.id} t={t} clients={clients} />) : <div className="empty">Nessuna scadenza nei prossimi 3 giorni.</div>}
@@ -233,7 +253,7 @@ function Money() {
   const m = useMonthMoney(month);
   const { rows: rec } = useList("recurring", { order: "day_of_month", asc: true });
   const { rows: clients } = useList("clients");
-  const shift = (n: number) => { const d = new Date(month + "-15"); d.setMonth(d.getMonth() + n); setMonth(d.toISOString().slice(0, 7)); };
+  const shift = (n: number) => setMonth(shiftMonth(month, n));
   const sorted = [...m.rows].sort((a: Row, b: Row) => (a.date < b.date ? 1 : -1));
   return (
     <>
@@ -352,6 +372,12 @@ function ClientDetail({ id, admin }: { id: string; admin: boolean }) {
           {c.email && <a className="btn sm" href={"mailto:" + c.email}>Email</a>}
           {c.instagram && <a className="btn sm" href={"https://instagram.com/" + c.instagram.replace("@", "")} target="_blank" rel="noreferrer">Instagram</a>}
         </div>
+        {["contattato", "preventivo"].includes(c.stage) && (
+          <p className="small mute" style={{ marginBottom: 0 }}>
+            Ultimo contatto: {daysSince(c.updated_at ?? c.created_at) === 0 ? "oggi" : daysSince(c.updated_at ?? c.created_at) + " giorni fa"}.{" "}
+            <button className="btn sm" onClick={async () => { await db.update("clients", id, { stage: c.stage }); toast("Segnato: sentito oggi"); }}>Sentito oggi</button>
+          </p>
+        )}
         {admin && c.monthly_value != null && <p className="small mute">Valore: {eur(Number(c.monthly_value))}/mese · Incassato in tutto: {eur(total)}</p>}
         {c.notes && <p className="prose small">{c.notes}</p>}
       </div>
@@ -458,13 +484,13 @@ function Work() {
 // ───────── Altro ─────────
 function More({ admin }: { admin: boolean }) {
   const items = admin
-    ? [["obiettivi", "Obiettivi del mese"], ["crediti", "Crediti AI"], ["fatture", "Fatture per il commercialista"], ["impostazioni", "Impostazioni"]]
+    ? [["../rotta", "Rotta verso il traguardo"], ["../piano", "Piano settimana per settimana"], ["../messaggi", "Listino e messaggi pronti"], ["obiettivi", "Obiettivi del mese"], ["crediti", "Crediti AI"], ["fatture", "Fatture per il commercialista"], ["impostazioni", "Impostazioni"]]
     : [["impostazioni", "Impostazioni"]];
   return (
     <>
       <div className="top"><div className="brand">Altro</div></div>
       <div className="rows">
-        {items.map(([k, l]) => <button key={k} className="row" onClick={() => go("/altro/" + k)}><span className="grow title">{l}</span><span className="mute">›</span></button>)}
+        {items.map(([k, l]) => <button key={k} className="row" onClick={() => go(k.startsWith("../") ? k.slice(2) : "/altro/" + k)}><span className="grow title">{l}</span><span className="mute">›</span></button>)}
         {admin && <a className="row" href="../radar/"><span className="grow title">Apri <span className="venom">RADAR</span></span><span className="mute">›</span></a>}
       </div>
     </>
