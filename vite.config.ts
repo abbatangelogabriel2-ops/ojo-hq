@@ -12,6 +12,7 @@ export default defineConfig({
         regia: resolve(__dirname, "regia/index.html"),
         radar: resolve(__dirname, "radar/index.html"),
         demo: resolve(__dirname, "demo/index.html"),
+        agente: resolve(__dirname, "agente/index.html"),
       },
     },
   },

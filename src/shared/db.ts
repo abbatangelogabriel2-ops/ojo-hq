@@ -39,6 +39,8 @@ function match(r: Row, f: Filter[]) {
 const listeners = new Set<() => void>();
 export const onChange = (fn: () => void) => { listeners.add(fn); return () => listeners.delete(fn); };
 const emit = () => listeners.forEach((f) => f());
+/** Fa rileggere i dati alle pagine aperte (dopo una modifica fatta dal server). */
+export const refresh = () => emit();
 
 export const db = {
   async list<T = Row>(table: string, o: ListOpts = {}): Promise<T[]> {

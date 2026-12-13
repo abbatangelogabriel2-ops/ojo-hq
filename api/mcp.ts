@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { createHash, timingSafeEqual } from "node:crypto";
 
-const db = () => createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+const db = () => createClient((process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL)!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
 
 const romeDate = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(d);
 const eur = (n: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(n);
@@ -11,7 +11,7 @@ const monthEnd = (m: string) => { const [y, mo] = m.split("-").map(Number); retu
 const S = (description: string) => ({ type: "string", description });
 const N = (description: string) => ({ type: "number", description });
 
-type Tool = { name: string; description: string; inputSchema: any; untrusted?: boolean; run: (a: any, c: ReturnType<typeof db>) => Promise<any> };
+export type Tool = { name: string; description: string; inputSchema: any; untrusted?: boolean; run: (a: any, c: ReturnType<typeof db>) => Promise<any> };
 
 const like = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
 /** Cerca una riga per testo. Se più righe corrispondono e nessuna è identica, si ferma: meglio chiedere che cambiare quella sbagliata. */
@@ -32,7 +32,7 @@ async function findClient(c: ReturnType<typeof db>, name?: string) {
   return { id: r.id as string, name: r.name as string };
 }
 
-const TOOLS: Tool[] = [
+export const TOOLS: Tool[] = [
   {
     name: "riepilogo_mese", description: "Soldi di un mese in REGIA: entrate, spese e netto, divisi per attività.",
     inputSchema: { type: "object", properties: { mese: S("Mese AAAA-MM, vuoto = questo mese") } },

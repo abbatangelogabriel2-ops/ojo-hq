@@ -6,6 +6,7 @@ import {
 } from "../shared/kit";
 import { daysSince, Messaggi, Piano, Rotta, RottaCard, toCall } from "./rotta";
 import { VideoNumeri } from "./video";
+import { AgentiClienti, BriefCard, Squadra } from "./agenti";
 import {
   ClientForm, CreditForm, EventForm, EVENT_KIND, GoalForm, InvoiceForm, RecurringForm, STAGES, TASK_KIND, TASK_STATUS, TaskForm, TxForm,
 } from "./forms";
@@ -72,6 +73,8 @@ function Shell({ admin }: { admin: boolean }) {
     case "piano": screen = <Piano />; break;
     case "messaggi": screen = <Messaggi />; break;
     case "video": screen = <VideoNumeri />; break;
+    case "squadra": screen = <Squadra />; break;
+    case "agenti": screen = <AgentiClienti />; break;
     case "altro":
       screen = p[1] === "obiettivi" ? <Goals /> : p[1] === "crediti" ? <Credits /> : p[1] === "fatture" ? <Invoices />
         : p[1] === "impostazioni" ? <Settings admin={admin} /> : <More admin={admin} />;
@@ -191,6 +194,7 @@ function Home() {
         <span className="mute small">{new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}</span>
       </div>
       <p className="mute" style={{ marginTop: -6 }}>{h < 12 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera"}, Gabriel.</p>
+      <BriefCard />
       <button className="card hl" style={{ width: "100%", textAlign: "left", cursor: "pointer" }} onClick={() => go("/soldi")}>
         <div className="t-label">Netto di {new Date().toLocaleDateString("it-IT", { month: "long" })}</div>
         <div className="t-hero" style={{ margin: "8px 0", color: m.net >= 0 ? "var(--venom)" : "var(--red)" }}>{eur(m.net)}</div>
@@ -493,7 +497,7 @@ function Work() {
 // ───────── Altro ─────────
 function More({ admin }: { admin: boolean }) {
   const items = admin
-    ? [["../rotta", "Rotta verso il traguardo"], ["../piano", "Piano settimana per settimana"], ["../messaggi", "Listino e messaggi pronti"], ["../video", "Numeri dei video"], ["obiettivi", "Obiettivi del mese"], ["crediti", "Crediti AI"], ["fatture", "Fatture per il commercialista"], ["impostazioni", "Impostazioni"]]
+    ? [["../squadra", "Squadra di agenti"], ["../agenti", "Agenti dei clienti"], ["../rotta", "Rotta verso il traguardo"], ["../piano", "Piano settimana per settimana"], ["../messaggi", "Listino e messaggi pronti"], ["../video", "Numeri dei video"], ["obiettivi", "Obiettivi del mese"], ["crediti", "Crediti AI"], ["fatture", "Fatture per il commercialista"], ["impostazioni", "Impostazioni"]]
     : [["impostazioni", "Impostazioni"]];
   return (
     <>

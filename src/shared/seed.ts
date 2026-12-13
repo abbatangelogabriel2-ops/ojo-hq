@@ -11,6 +11,19 @@ const month = d(0).slice(0, 7);
 
 export function seed() {
   return {
+    agents: [
+      { id: "ag-1", slug: "rifugio-esempio", name: "Rifugio Esempio", active: true, daily_limit: 150, created_at: at(-5, 10), config: { descrizione: "Rifugio di esempio a 1.900 metri, aperto tutto l'anno.", orari: "Tutti i giorni dalle 8 alle 22. Cucina 12–14:30 e 19–21.", servizi: "Mezza pensione 75 € a persona. Pranzo alla carta 18–30 €.", telefono: "+39 000 000000", saluto: "Ciao! Sono l'assistente del Rifugio Esempio. Cosa ti serve sapere?", suggerimenti: ["Siete aperti domani?", "Quanto costa la mezza pensione?"] } },
+    ],
+    agent_leads: [
+      { id: "al-1", agent_id: "ag-1", name: "Marta (esempio)", contact: "+39 000 111222", message: "Vorrei prenotare per quattro persone sabato sera.", handled: false, created_at: at(0, 8) },
+    ],
+    agent_reports: [
+      { id: "ar-1", agent: "regista", day: d(0), level: "ok", title: "Manda il preventivo a Luca prima di pranzo.", body: "LA COSA DI OGGI: Manda il preventivo a Luca prima di pranzo.\nPOI: Segna i numeri dell'ultimo video. Scrivi a un'attività nuova.\nOCCHIO A: le riprese al vivaio sono domani alle 9:30.", created_at: at(0, 6, 25) },
+      { id: "ar-2", agent: "venditore", day: d(0), level: "attenzione", title: "1 contatto nuovo dagli agenti", body: "Nuovi contatti dagli agenti (1):\n• Marta (esempio) — +39 000 111222 (Rifugio Esempio): Vorrei prenotare per quattro persone sabato sera.\nDa risentire:\n• Luca (Falegnameria): fermo da 9 giorni. Prossimo passo: Riparto dal solo agente dei preventivi", created_at: at(0, 6, 25) },
+      { id: "ar-3", agent: "contabile", day: d(0), level: "ok", title: "Mancano 3.360 € di canoni al traguardo", body: "Questo mese: entrate 1.460 €, spese 654 €, netto 806 €.\nCanoni firmati: 1.460 € al mese. Per avere 2.000 € da vivere, ufficio compreso, ne servono 4.820 €: mancano 3.360 €, circa 6 clienti da 600 €.\nSemaforo per lasciare la pizzeria: rosso.\nTasse e contributi sono stime da forfettario: i numeri veri li conferma il commercialista.", created_at: at(0, 6, 25) },
+      { id: "ar-4", agent: "analista", day: d(0), level: "ok", title: "Ultimo video: 1,5 condivisioni ogni 100 (sopra il metro di 1,5)", body: "Esempio: il video più condiviso tiene il metro. Ripeti il gancio che fa sembrare vera la scena.", created_at: at(0, 6, 25) },
+      { id: "ar-5", agent: "custode", day: d(0), level: "ok", title: "Tutto a posto", body: "Database raggiungibile.\nAgenti dei clienti accesi: Rifugio Esempio (12 messaggi ieri).", created_at: at(0, 6, 25) },
+    ],
     clients: [
       { id: "c-sara", name: "Sara Bianchi", business: "Vivaio Bianchi, Sondrio", stage: "attivo", monthly_value: 870, instagram: "@vivaio.esempio", next_step: "Reel settimanale del vivaio", created_at: at(-40, 10) },
       { id: "c-alpi", name: "Imballaggi Alpi", business: "Morbegno", stage: "attivo", monthly_value: 590, next_step: "Riprese di gennaio in una uscita", created_at: at(-10, 10) },

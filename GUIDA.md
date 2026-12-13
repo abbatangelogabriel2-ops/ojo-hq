@@ -79,3 +79,23 @@ Da Claude: «segna i numeri del video …» oppure «come stanno andando i video
 ## Demo dell'agente
 
 `/demo/` è una pagina pubblica da far vedere ai clienti sul telefono: mostra come risponde un agente (orari, prenotazione, altre lingue, passaggio al titolare). Le risposte sono di esempio.
+
+## Agenti
+Tre cose diverse, tutte in REGIA → Altro.
+
+**Squadra di agenti.** Ogni mattina verso le 6:25 cinque agenti leggono REGIA e lasciano il loro rapporto in **Squadra**: il Regista (la cosa di oggi), il Venditore (chi risentire, con i messaggi pronti, e i contatti arrivati dagli agenti dei clienti), il Contabile (conti e distanza dal traguardo), l'Analista (numeri dei video), il Custode (controlla che tutto giri). I conti li fa il codice; il modello scrive solo i testi. La cosa di oggi compare anche in cima alla pagina Oggi e arriva come notifica.
+Per accenderla servono gli stessi secrets di RADAR su GitHub (punto 4). Per provarla subito: Actions → **Squadra · giro del mattino → Run workflow**. Senza la chiave di Claude il giro si fa lo stesso, con i soli conti.
+
+**Domande alla squadra.** Nella stessa pagina puoi scrivere a Regista, Venditore, Contabile o Analista: leggono i dati veri di REGIA e li cambiano solo se lo chiedi. Serve `ANTHROPIC_API_KEY` anche su Vercel (Settings → Environment Variables, insieme a `SUPABASE_SERVICE_ROLE_KEY`), poi **Redeploy**. Tetto: 200 domande al giorno.
+
+**Agenti dei clienti.** In **Agenti dei clienti → Nuovo agente** scrivi le informazioni di un'attività (orari, prezzi, domande frequenti, cosa non dire) e lo accendi. Ottieni:
+- un link (`/agente/?a=nome`) da mettere in bio, su WhatsApp o in un QR;
+- un codice da incollare nel sito del cliente, che fa comparire il pulsante dell'assistente.
+
+L'agente risponde solo con quello che hai scritto, dice che è un'intelligenza artificiale, non conferma prenotazioni e, se la persona lo chiede, ti passa nome e contatto: li trovi nella stessa pagina e nel rapporto del Venditore. Servono le stesse due chiavi su Vercel.
+
+Limiti e costi: ogni agente ha un tetto di messaggi al giorno (150, lo cambi tu) e ogni visitatore ne ha 40. Le conversazioni non vengono salvate: si salva solo il messaggio di chi chiede di essere ricontattato. Ogni risposta consuma credito della chiave di Claude: nella console di Anthropic imposta un limite di spesa mensile. Per cambiare modello: `AGENT_MODEL` e `SQUADRA_MODEL` su Vercel, `SQUADRA_MODEL` tra le variabili di GitHub.
+
+Prima di darlo a un cliente vero: fagli firmare l'allegato «agente AI» dell'accordo e fatti dare il link alla sua informativa privacy (c'è il campo apposta nella scheda dell'agente).
+
+Database: le tabelle degli agenti sono in `supabase/agenti-2026-12-13.sql` (già dentro `schema.sql` per chi parte da zero).

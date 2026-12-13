@@ -39,3 +39,13 @@ In più, quando colleghi Claude: su Vercel la variabile `MCP_KEY` deve avere alm
 ## Prove
 
 Le prove automatiche coprono: regole del database prima e dopo la correzione (19), collegamento a Claude (28), app nel browser con file ostili, link pericolosi e pagine nuove (51).
+
+## Agenti (aggiunti il 13 dicembre)
+- **Chiusi finché non li accendi.** Senza le chiavi su Vercel le due funzioni rispondono «non attivo». Un agente di un cliente risponde solo se lo hai messo su «Acceso».
+- **Il pubblico non tocca il database.** La pagina dell'agente parla solo con il server. Le tabelle degli agenti le legge e le scrive solo l'admin; chi non ha fatto l'accesso non ha nessun permesso.
+- **Tetti.** Ogni agente ha un numero massimo di messaggi al giorno, ogni visitatore 40 messaggi e 3 richieste di contatto. Il visitatore è contato con un codice che cambia ogni giorno: il suo indirizzo non viene salvato.
+- **Cosa può fare al massimo chi prova a ingannarlo.** L'agente ha un solo potere: passarti un messaggio. Nome e contatto valgono solo se li ha scritti la persona nella conversazione. Non legge clienti, soldi o agenda e non può scrivere altrove.
+- **I messaggi lasciati dal pubblico non passano mai da un modello** nel giro del mattino: compaiono così come sono, come testo.
+- **Squadra interna.** Risponde solo all'admin, con il suo accesso all'app. Ogni agente ha i suoi strumenti e basta; i dati che scrive passano gli stessi controlli del collegamento a Claude. Ha un tetto di 200 domande al giorno.
+- **Riquadri.** Solo la pagina `/agente/` può essere mostrata dentro un altro sito (serve per il pulsante nel sito del cliente). REGIA, RADAR e il resto no.
+- **Prove.** Database 34, funzioni 39, giro del mattino 13, browser 51 (pagina pubblica, pulsante dentro un sito finto, testo con codice dentro mostrato come testo).
