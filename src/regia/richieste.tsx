@@ -33,7 +33,7 @@ export function RichiesteCard() {
   const n = rows.filter((r) => r.status === "nuova").length;
   if (!n) return null;
   return (
-    <button className="card mt flex" style={{ width: "100%", textAlign: "left", cursor: "pointer" }} onClick={() => go("/richieste")}>
+    <button className="card blk-osso mt flex" style={{ width: "100%", textAlign: "left", cursor: "pointer" }} onClick={() => go("/richieste")}>
       <span className="dot on" />
       <span className="title" style={{ flex: 1 }}>{n === 1 ? "1 richiesta nuova dalla pagina" : `${n} richieste nuove dalla pagina`}</span>
       <span className="mute">›</span>

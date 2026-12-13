@@ -66,7 +66,7 @@ a { color: inherit; }
   var(--m) left top / 18px 2px no-repeat, var(--m) left top / 2px 18px no-repeat,
   var(--m) right top / 18px 2px no-repeat, var(--m) right top / 2px 18px no-repeat,
   var(--m) left bottom / 18px 2px no-repeat, var(--m) left bottom / 2px 18px no-repeat,
-  var(--m) right bottom / 18px 2px no-repeat, var(--m) right bottom / 2px 18px no-repeat, var(--card); }
+  var(--m) right bottom / 18px 2px no-repeat, var(--m) right bottom / 2px 18px no-repeat, var(--deep); }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .stat b { display: block; font-size: 23px; margin-top: 4px; font-variant-numeric: tabular-nums; }
 
@@ -184,5 +184,70 @@ textarea.input { min-height: 90px; resize: vertical; }
 .lp details summary { cursor: pointer; color: var(--bone2); }
 .lp details p { margin: 8px 0 0; max-width: 60ch; }
 .lp-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+/* ───────── Campi di colore e retino vero ─────────
+   Le pagine pubbliche sono fatte di tre campi pieni: venom, grafite, osso. Tra un campo e l'altro il retino:
+   punti del colore che arriva, sempre più grandi, fino a diventare pieno. Niente altro di decorativo. */
+:root { --ink: #0C1A08; --ink2: #5E5B53; --paper: #FBFAF6; --venom-shade: #21CC0B; --deep: #0E2209;
+  --ht-g: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='96' viewBox='0 0 12 96' fill='%231A1A1A'%3E%3Ccircle cx='6' cy='6' r='0.9'/%3E%3Ccircle cx='0' cy='18' r='2.39'/%3E%3Ccircle cx='12' cy='18' r='2.39'/%3E%3Ccircle cx='6' cy='30' r='3.59'/%3E%3Ccircle cx='0' cy='42' r='4.7'/%3E%3Ccircle cx='12' cy='42' r='4.7'/%3E%3Ccircle cx='6' cy='54' r='5.75'/%3E%3Ccircle cx='0' cy='66' r='6.76'/%3E%3Ccircle cx='12' cy='66' r='6.76'/%3E%3Ccircle cx='6' cy='78' r='7.74'/%3E%3Ccircle cx='0' cy='90' r='8.7'/%3E%3Ccircle cx='12' cy='90' r='8.7'/%3E%3C/svg%3E");
+  --ht-o: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='96' viewBox='0 0 12 96' fill='%23F2EFE8'%3E%3Ccircle cx='6' cy='6' r='0.9'/%3E%3Ccircle cx='0' cy='18' r='2.39'/%3E%3Ccircle cx='12' cy='18' r='2.39'/%3E%3Ccircle cx='6' cy='30' r='3.59'/%3E%3Ccircle cx='0' cy='42' r='4.7'/%3E%3Ccircle cx='12' cy='42' r='4.7'/%3E%3Ccircle cx='6' cy='54' r='5.75'/%3E%3Ccircle cx='0' cy='66' r='6.76'/%3E%3Ccircle cx='12' cy='66' r='6.76'/%3E%3Ccircle cx='6' cy='78' r='7.74'/%3E%3Ccircle cx='0' cy='90' r='8.7'/%3E%3Ccircle cx='12' cy='90' r='8.7'/%3E%3C/svg%3E"); }
+.fld > .in { max-width: 560px; margin: 0 auto; padding: 0 20px; }
+.fld-venom { background: var(--venom); color: var(--ink); }
+.fld-grafite { background: var(--bg); color: var(--bone); }
+.fld-osso { background: var(--bone); color: var(--bg); color-scheme: light; }
+.fld-edge { height: 96px; background-repeat: repeat-x; background-size: 12px 96px; }
+.fld-edge.to-g { background-image: var(--ht-g); }
+.fld-edge.to-o { background-image: var(--ht-o); }
+
+.lp2-hero > .in { padding-top: calc(var(--safe-t) + 18px); }
+.lp2-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.lp2-top .brand { font-size: 19px; }
+.lp2-top .brand i { color: var(--bone); }
+.lp2-top a { color: var(--ink); text-decoration: none; font-weight: 600; }
+/* Il titolo usa le due larghezze estreme dello stesso carattere: stretto e altissimo sopra, largo sotto. */
+.lp2-h { margin: 30px 0 18px; font-weight: 900; line-height: .84; color: var(--ink); }
+.lp2-h span { display: block; white-space: nowrap; }
+.lp2-h { --w: calc(min(100vw, 560px) - 40px); }
+/* Le due righe arrivano da bordo a bordo: la misura viene dalla larghezza della pagina divisa per la larghezza della scritta. */
+.lp2-h .a { font-stretch: 62%; text-transform: uppercase; font-size: calc(var(--w) / 3.67); letter-spacing: -.005em; }
+.lp2-h .b { font-stretch: 125%; font-size: calc(var(--w) / 5.28); letter-spacing: -.035em; margin-top: .08em; }
+.lp2-sub { font-size: 18px; font-weight: 500; line-height: 1.35; max-width: 31ch; margin: 0; }
+.lp2-hero .lp-send { background: var(--bg); color: var(--venom); border-color: var(--bg); margin-top: 26px; font-weight: 800; }
+.lp2-hero .lp-note { color: var(--ink); opacity: .75; }
+.lp2-opts > .in { padding-top: 4px; padding-bottom: 8px; }
+.lp2-opts .lp-opts { border-top: 0; }
+.lp2-opts .lp-opt:last-child { border-bottom: 0; }
+.lp2-opts .lp-opt b { font-size: 20px; font-weight: 800; font-stretch: 108%; }
+.lp2-form > .in { padding-top: 26px; padding-bottom: calc(var(--safe-b) + 44px); }
+.lp-slot .input { padding-left: 11px; padding-right: 8px; font-size: 15px; }
+.fld-osso .lp-q { margin-top: 38px; }
+.fld-osso .lp-q:first-child { margin-top: 0; }
+.fld-osso .lp-hint, .fld-osso .lp-note, .fld-osso details { color: var(--ink2); }
+.fld-osso .field > span { color: var(--bg); font-weight: 600; }
+.fld-osso .input { background: var(--paper); border: 1.5px solid var(--bg); color: var(--bg); }
+.fld-osso .input:focus { border-color: var(--bg); box-shadow: 0 0 0 3px var(--venom); }
+.fld-osso .lp-opts { border-top-color: var(--bg); }
+.fld-osso .lp-opt { border-bottom-color: var(--bg); }
+.fld-osso .lp-opt span { color: var(--ink2); }
+.fld-osso .lp-box { border-color: var(--bg); }
+.fld-osso .lp-opt[aria-pressed="true"] .lp-box, .fld-osso .lp-check input:checked + .lp-box { background: var(--bg); border-color: var(--bg); }
+.fld-osso .lp-opt[aria-pressed="true"] .lp-box::after, .fld-osso .lp-check input:checked + .lp-box::after { border-color: var(--venom); }
+.fld-osso .lp-check { color: var(--bg); }
+.fld-osso .btn { border-color: var(--bg); color: var(--bg); }
+.fld-osso .lp-send { background: var(--bg); color: var(--venom); font-weight: 800; font-stretch: 108%; font-size: 18px; }
+.fld-osso .lp-err { color: #B3261E; font-weight: 600; }
+.fld-osso details summary, .fld-osso details a, .fld-osso .lp-note a { color: var(--bg); }
+.fld-osso :focus-visible { outline-color: var(--bg); }
+
+/* In REGIA gli stessi tre colori diventano tre tipi di scheda: venom per la cosa di oggi, osso per ciò che è appena arrivato. */
+.blk-venom { position: relative; overflow: hidden; background: var(--venom); color: var(--ink); border: 0; }
+.blk-venom::after { content: ""; position: absolute; inset: 0 0 0 42%; pointer-events: none; background-image: radial-gradient(circle, var(--venom-shade) 2.3px, transparent 2.9px); background-size: 12px 12px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000); mask-image: linear-gradient(90deg, transparent, #000); }
+.blk-venom > * { position: relative; z-index: 1; }
+.blk-venom .t-label { color: var(--ink); opacity: .7; }
+.blk-venom .title { font-weight: 800; font-stretch: 108%; font-size: 19px; line-height: 1.2; letter-spacing: -.01em; }
+.blk-osso { background: var(--bone); color: var(--bg); border: 0; }
+.blk-osso .dot.on { background: var(--bg); box-shadow: none; }
+.blk-osso .mute { color: var(--ink2); }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; scroll-behavior: auto !important; } }

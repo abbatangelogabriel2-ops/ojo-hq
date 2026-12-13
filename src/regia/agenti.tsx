@@ -19,8 +19,8 @@ export function BriefCard() {
   const b = latest(rows).regista;
   if (!b) return null;
   return (
-    <button className="card mt" style={{ width: "100%", textAlign: "left", cursor: "pointer" }} onClick={() => go("/squadra")}>
-      <div className="t-label">Il regista · {quando(b.created_at)}</div>
+    <button className="card blk-venom mt" style={{ width: "100%", textAlign: "left", cursor: "pointer" }} onClick={() => go("/squadra")}>
+      <div className="t-label">Il regista, {quando(b.created_at)}</div>
       <div className="title" style={{ margin: "6px 0 0" }}>{b.title}</div>
     </button>
   );

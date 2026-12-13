@@ -1,11 +1,11 @@
 // Pagina pubblica da mettere in bio: una domanda («Che cosa ti serve?») e le risposte da toccare.
 // Manda la richiesta al server; in REGIA arriva come «nuova». Un appuntamento esiste solo dopo la conferma di Gabriel.
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 type Prodotto = { id: string; nome: string; descr: string };
 type Cfg = { attiva: boolean; sottotitolo: string; prodotti: Prodotto[]; chiamate: boolean; instagram: string; titolare: string; email: string };
 type Fascia = { giorno: string; fascia: string };
-const FASCE: [string, string][] = [["mattina", "Mattina, 9–12"], ["pranzo", "Pranzo, 12–14"], ["pomeriggio", "Pomeriggio, 14–18"], ["sera", "Sera, 18–21"]];
+const FASCE: [string, string][] = [["mattina", "Mattina 9–12"], ["pranzo", "Pranzo 12–14"], ["pomeriggio", "Pomeriggio 14–18"], ["sera", "Sera 18–21"]];
 const p2 = (n: number) => String(n).padStart(2, "0");
 const day = (plus: number) => { const d = new Date(); d.setDate(d.getDate() + plus); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
 const EMAIL = /^[^\s@<>()"',;]+@[^\s@<>()"',;]+\.[a-z]{2,}$/i;
@@ -47,90 +47,108 @@ export default function App() {
   };
 
   const ig = cfg && cfg !== "spenta" ? cfg.instagram : "gab.riel.it";
-  const Top = () => <div className="lp-top"><span className="brand">Gabriel<i>.</i></span><a href={"https://instagram.com/" + ig} rel="noopener noreferrer">@{ig}</a></div>;
-  if (cfg === null) return <main className="lp"><Top /></main>;
+  // Il campo venom in cima: marchio, domanda grande, e sotto il retino che porta alla grafite.
+  const Hero = ({ titolo, children }: { titolo: [string, string?]; children?: ReactNode }) => (
+    <section className="fld fld-venom lp2-hero">
+      <div className="in">
+        <div className="lp2-top"><span className="brand">Gabriel<i>.</i></span><a href={"https://instagram.com/" + ig} rel="noopener noreferrer">@{ig}</a></div>
+        <h1 className="lp2-h">{titolo[1] ? <><span className="a">{titolo[0]}</span><span className="b">{titolo[1]}</span></> : <span className="b">{titolo[0]}</span>}</h1>
+        {children}
+      </div>
+      <div className="fld-edge to-g" aria-hidden="true" />
+    </section>
+  );
+  if (cfg === null) return <main><Hero titolo={["Che cosa", "ti serve?"]} /></main>;
   if (cfg === "spenta") return (
-    <main className="lp">
-      <Top />
-      <h1 className="lp-q1">Che cosa ti serve?</h1>
-      <p className="lp-sub">{SUB}</p>
-      <a className="btn primary lp-send" href={"https://instagram.com/" + ig} rel="noopener noreferrer">Scrivimi su Instagram</a>
-      <p className="lp-note">Il modulo delle richieste apre a breve. Intanto su Instagram ti rispondo io.</p>
+    <main>
+      <Hero titolo={["Che cosa", "ti serve?"]}>
+        <p className="lp2-sub">{SUB}</p>
+        <a className="btn lp-send" href={"https://instagram.com/" + ig} rel="noopener noreferrer">Scrivimi su Instagram</a>
+        <p className="lp-note">Il modulo delle richieste apre a breve. Intanto su Instagram ti rispondo io.</p>
+      </Hero>
     </main>
   );
   if (stato === "ok") return (
-    <main className="lp">
-      <Top />
-      <h1 className="lp-q1">Ricevuto.</h1>
-      <p className="lp-sub">Grazie {f.nome.trim().split(/\s+/)[0]}. Leggo io la tua richiesta e ti rispondo di persona al contatto che mi hai lasciato.</p>
-      {chiamata && <p className="lp-sub">L'orario della chiamata vale quando te lo confermo io.</p>}
-      <a className="btn lp-send" href={"https://instagram.com/" + ig} rel="noopener noreferrer">Intanto guarda i miei lavori</a>
+    <main>
+      <Hero titolo={["Ricevuto."]}>
+        <p className="lp2-sub">Grazie {f.nome.trim().split(/\s+/)[0]}. Leggo io la tua richiesta e ti rispondo di persona al contatto che mi hai lasciato.</p>
+        {chiamata && <p className="lp2-sub" style={{ marginTop: 10 }}>L'orario della chiamata vale quando te lo confermo io.</p>}
+        <a className="btn lp-send" href={"https://instagram.com/" + ig} rel="noopener noreferrer">Intanto guarda i miei lavori</a>
+      </Hero>
     </main>
   );
   return (
-    <main className="lp">
-      <Top />
-      <h1 className="lp-q1">Che cosa ti serve?</h1>
-      <p className="lp-sub">{cfg.sottotitolo || SUB}</p>
-      <div className="lp-opts">
-        {cfg.prodotti.map((p) => (
-          <button key={p.id} type="button" className="lp-opt" aria-pressed={scelti.includes(p.id)} onClick={() => tocca(p.id)}>
-            <i className="lp-box" aria-hidden="true" />
-            <div><b>{p.nome}</b>{p.descr && <span>{p.descr}</span>}</div>
-          </button>
-        ))}
-      </div>
-      <p className="lp-note">Vuoi vedere come risponde un agente? <a href="./demo/">Prova la demo</a>.</p>
+    <main>
+      <Hero titolo={["Che cosa", "ti serve?"]}><p className="lp2-sub">{cfg.sottotitolo || SUB}</p></Hero>
 
-      <h2 className="lp-q">Raccontami in due righe</h2>
-      <p className="lp-hint">Che attività hai e che cosa vorresti ottenere. Se non lo sai ancora, va bene lo stesso.</p>
-      <textarea className="input" rows={4} maxLength={1500} value={f.messaggio} onChange={set("messaggio")} aria-label="Raccontami in due righe" />
-
-      <h2 className="lp-q">Dove ti rispondo?</h2>
-      <p className="lp-hint">Ti scrivo io, nessun altro.</p>
-      <label className="field"><span>Come ti chiami</span><input className="input" maxLength={80} autoComplete="name" value={f.nome} onChange={set("nome")} /></label>
-      <label className="field"><span>La tua attività (se ne hai una)</span><input className="input" maxLength={100} autoComplete="organization" value={f.attivita} onChange={set("attivita")} /></label>
-      <label className="field"><span>Email o numero di telefono</span><input className="input" maxLength={120} inputMode="email" autoCapitalize="none" autoComplete="email" value={f.contatto} onChange={set("contatto")} /></label>
-      <div className="lp-trap" aria-hidden="true"><label>Sito<input tabIndex={-1} autoComplete="off" value={f.sito} onChange={set("sito")} /></label></div>
-
-      {cfg.chiamate && (
-        <>
-          <h2 className="lp-q">Vuoi parlarne a voce?</h2>
+      <section className="fld fld-grafite lp2-opts">
+        <div className="in">
           <div className="lp-opts">
-            <button type="button" className="lp-opt" aria-pressed={chiamata} onClick={() => setChiamata(!chiamata)}>
-              <i className="lp-box" aria-hidden="true" />
-              <div><b>Sì, fissiamo una chiamata</b><span>Proponi tu quando. L'orario vale quando te lo confermo io.</span></div>
-            </button>
+            {cfg.prodotti.map((p) => (
+              <button key={p.id} type="button" className="lp-opt" aria-pressed={scelti.includes(p.id)} onClick={() => tocca(p.id)}>
+                <i className="lp-box" aria-hidden="true" />
+                <div><b>{p.nome}</b>{p.descr && <span>{p.descr}</span>}</div>
+              </button>
+            ))}
           </div>
-          {chiamata && (
-            <div style={{ marginTop: 14 }}>
-              {fasce.map((x, i) => (
-                <div className="lp-slot" key={i}>
-                  <input className="input" type="date" min={day(0)} max={day(60)} value={x.giorno} aria-label={"Giorno, proposta " + (i + 1)} onChange={(e) => setFasce(fasce.map((y, k) => (k === i ? { ...y, giorno: e.target.value } : y)))} />
-                  <select className="input" value={x.fascia} aria-label={"Orario, proposta " + (i + 1)} onChange={(e) => setFasce(fasce.map((y, k) => (k === i ? { ...y, fascia: e.target.value } : y)))}>
-                    {FASCE.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                  </select>
-                </div>
-              ))}
-              {fasce.length < 2
-                ? <button type="button" className="btn sm" onClick={() => setFasce([...fasce, { giorno: day(2), fascia: "mattina" }])}>Aggiungi un'altra possibilità</button>
-                : <button type="button" className="btn sm" onClick={() => setFasce(fasce.slice(0, 1))}>Togli la seconda</button>}
-            </div>
-          )}
-        </>
-      )}
+          <p className="lp-note">Vuoi vedere come risponde un agente? <a href="./demo/">Prova la demo</a>.</p>
+        </div>
+        <div className="fld-edge to-o" aria-hidden="true" />
+      </section>
 
-      <label className="lp-check">
-        <input type="checkbox" checked={consenso} onChange={(e) => setConsenso(e.target.checked)} />
-        <i className="lp-box" aria-hidden="true" />
-        <span>Ho letto come vengono usati i miei dati e voglio essere ricontattato.</span>
-      </label>
-      {errore && <p className="lp-err" role="alert">{errore}</p>}
-      <button type="button" className="btn primary lp-send" disabled={stato === "invio"} onClick={invia}>{stato === "invio" ? "Mando la richiesta…" : "Manda la richiesta"}</button>
-      <details>
-        <summary>Come vengono usati i tuoi dati</summary>
-        <p>Li riceve {cfg.titolare}, che li usa solo per rispondere alla tua richiesta e, se lo chiedi, per fissare una chiamata. Non li passa ad altri, salvo i servizi tecnici che ospitano il sito e il suo archivio. Li tiene per dodici mesi dall'ultimo contatto, poi li cancella. Puoi chiedere in ogni momento di vederli, correggerli o farli cancellare scrivendo a <a href={"mailto:" + cfg.email}>{cfg.email}</a>.</p>
-      </details>
+      <section className="fld fld-osso lp2-form">
+        <div className="in">
+          <h2 className="lp-q">Raccontami in due righe</h2>
+          <p className="lp-hint">Che attività hai e che cosa vorresti ottenere. Se non lo sai ancora, va bene lo stesso.</p>
+          <textarea className="input" rows={4} maxLength={1500} value={f.messaggio} onChange={set("messaggio")} aria-label="Raccontami in due righe" />
+
+          <h2 className="lp-q">Dove ti rispondo?</h2>
+          <p className="lp-hint">Ti scrivo io, nessun altro.</p>
+          <label className="field"><span>Come ti chiami</span><input className="input" maxLength={80} autoComplete="name" value={f.nome} onChange={set("nome")} /></label>
+          <label className="field"><span>La tua attività (se ne hai una)</span><input className="input" maxLength={100} autoComplete="organization" value={f.attivita} onChange={set("attivita")} /></label>
+          <label className="field"><span>Email o numero di telefono</span><input className="input" maxLength={120} inputMode="email" autoCapitalize="none" autoComplete="email" value={f.contatto} onChange={set("contatto")} /></label>
+          <div className="lp-trap" aria-hidden="true"><label>Sito<input tabIndex={-1} autoComplete="off" value={f.sito} onChange={set("sito")} /></label></div>
+
+          {cfg.chiamate && (
+            <>
+              <h2 className="lp-q">Vuoi parlarne a voce?</h2>
+              <div className="lp-opts">
+                <button type="button" className="lp-opt" aria-pressed={chiamata} onClick={() => setChiamata(!chiamata)}>
+                  <i className="lp-box" aria-hidden="true" />
+                  <div><b>Sì, fissiamo una chiamata</b><span>Proponi tu quando. L'orario vale quando te lo confermo io.</span></div>
+                </button>
+              </div>
+              {chiamata && (
+                <div style={{ marginTop: 14 }}>
+                  {fasce.map((x, i) => (
+                    <div className="lp-slot" key={i}>
+                      <input className="input" type="date" min={day(0)} max={day(60)} value={x.giorno} aria-label={"Giorno, proposta " + (i + 1)} onChange={(e) => setFasce(fasce.map((y, k) => (k === i ? { ...y, giorno: e.target.value } : y)))} />
+                      <select className="input" value={x.fascia} aria-label={"Orario, proposta " + (i + 1)} onChange={(e) => setFasce(fasce.map((y, k) => (k === i ? { ...y, fascia: e.target.value } : y)))}>
+                        {FASCE.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                      </select>
+                    </div>
+                  ))}
+                  {fasce.length < 2
+                    ? <button type="button" className="btn sm" onClick={() => setFasce([...fasce, { giorno: day(2), fascia: "mattina" }])}>Aggiungi un'altra possibilità</button>
+                    : <button type="button" className="btn sm" onClick={() => setFasce(fasce.slice(0, 1))}>Togli la seconda</button>}
+                </div>
+              )}
+            </>
+          )}
+
+          <label className="lp-check">
+            <input type="checkbox" checked={consenso} onChange={(e) => setConsenso(e.target.checked)} />
+            <i className="lp-box" aria-hidden="true" />
+            <span>Ho letto come vengono usati i miei dati e voglio essere ricontattato.</span>
+          </label>
+          {errore && <p className="lp-err" role="alert">{errore}</p>}
+          <button type="button" className="btn lp-send" disabled={stato === "invio"} onClick={invia}>{stato === "invio" ? "Mando la richiesta…" : "Manda la richiesta"}</button>
+          <details>
+            <summary>Come vengono usati i tuoi dati</summary>
+            <p>Li riceve {cfg.titolare}, che li usa solo per rispondere alla tua richiesta e, se lo chiedi, per fissare una chiamata. Non li passa ad altri, salvo i servizi tecnici che ospitano il sito e il suo archivio. Li tiene per dodici mesi dall'ultimo contatto, poi li cancella. Puoi chiedere in ogni momento di vederli, correggerli o farli cancellare scrivendo a <a href={"mailto:" + cfg.email}>{cfg.email}</a>.</p>
+          </details>
+        </div>
+      </section>
     </main>
   );
 }
