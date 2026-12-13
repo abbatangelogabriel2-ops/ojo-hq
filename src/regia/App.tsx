@@ -40,9 +40,24 @@ async function runRecurring() {
 export default function App() {
   const session = useSession();
   const [role, setRole] = useState<"admin" | "collab" | "in_attesa" | null>(DEMO ? "admin" : null);
-  useEffect(() => { if (session === "in") currentRole().then(setRole); }, [session]);
+  const [fermo, setFermo] = useState(false);
+  useEffect(() => {
+    if (session !== "in") return;
+    let vivo = true; setFermo(false);
+    const t = setTimeout(() => vivo && setFermo(true), 8000);
+    currentRole().then((r) => { if (vivo) { clearTimeout(t); setRole(r ?? "in_attesa"); } }).catch(() => vivo && setFermo(true));
+    return () => { vivo = false; clearTimeout(t); };
+  }, [session]);
   useEffect(() => { if (role === "admin") runRecurring().catch(() => {}); }, [role]);
-  if (session === "loading" || (session === "in" && !role)) return <div className="login mute">…</div>;
+  if (session === "in" && !role && fermo) return (
+    <div className="login">
+      <p>Non riesco a leggere il tuo account.</p>
+      <p className="small mute">Controlla la connessione e riprova.</p>
+      <button className="btn mt" onClick={() => location.reload()}>Riprova</button>
+      <button className="btn mt" onClick={() => supabase?.auth.signOut()}>Esci</button>
+    </div>
+  );
+  if (session === "loading" || (session === "in" && !role)) return <div className="login mute">Si sta aprendo…</div>;
   if (session === "out") return <Login app="REGIA" />;
   // Chi ha un account ma non è stato invitato non vede niente (e il database gli risponde vuoto comunque).
   if (role !== "admin" && role !== "collab") return (

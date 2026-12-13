@@ -6,7 +6,8 @@ const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
 export const DEMO = !URL || !KEY;
 export const supabase: SupabaseClient | null = DEMO ? null : createClient(URL!, KEY!, {
-  auth: { persistSession: true, autoRefreshToken: true },
+  // Senza il blocco tra schede del browser: su alcuni telefoni resta appeso e l'app non parte mai.
+  auth: { persistSession: true, autoRefreshToken: true, lock: async (_n: string, _t: number, fn: () => Promise<any>) => fn() },
 });
 
 export type Row = Record<string, any> & { id?: string };

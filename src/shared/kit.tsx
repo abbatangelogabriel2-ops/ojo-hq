@@ -174,9 +174,11 @@ export function useSession() {
   const [state, setState] = useState<"loading" | "in" | "out">(DEMO ? "in" : "loading");
   useEffect(() => {
     if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => setState(data.session ? "in" : "out"));
+    supabase.auth.getSession().then(({ data }) => setState(data.session ? "in" : "out")).catch(() => setState("out"));
+    // Se dopo qualche secondo non si sa ancora, si mostra l'accesso invece di una pagina vuota.
+    const t = setTimeout(() => setState((s) => (s === "loading" ? "out" : s)), 6000);
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setState(s ? "in" : "out"));
-    return () => data.subscription.unsubscribe();
+    return () => { clearTimeout(t); data.subscription.unsubscribe(); };
   }, []);
   return state;
 }

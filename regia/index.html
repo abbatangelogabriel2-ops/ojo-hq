@@ -15,7 +15,14 @@
     <title>REGIA</title>
   </head>
   <body>
-    <div id="root"></div>
+    <style>
+      .boot { font: 15px/1.5 system-ui, sans-serif; color: #ECE9E1; padding: 22vh 28px 0; text-align: center; opacity: 0; animation: boot .3s 2.5s forwards; }
+      .boot b { display: block; font-size: 28px; margin-bottom: 10px; }
+      .boot i { display: block; font-style: normal; color: #8F9689; margin-top: 14px; opacity: 0; animation: boot .3s 8s forwards; }
+      @keyframes boot { to { opacity: 1; } }
+    </style>
+    <div id="root"><div class="boot"><b>REGIA</b>Si sta aprendo…<i>Se resta così: aggiorna Google Chrome dal Play Store e apri questo indirizzo con Chrome.</i></div></div>
+    <noscript><p style="color:#ECE9E1;padding:28px;font:15px system-ui">Per usare REGIA serve JavaScript attivo nel browser.</p></noscript>
     <script type="module" src="../src/regia/main.tsx"></script>
   </body>
 </html>
