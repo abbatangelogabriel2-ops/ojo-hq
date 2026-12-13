@@ -9,7 +9,7 @@ import { VideoNumeri } from "./video";
 import { AgentiClienti, BriefCard, Squadra } from "./agenti";
 import { Richieste, RichiesteCard } from "./richieste";
 import { Stato } from "./stato";
-import { Corsi } from "./corsi";
+import { Corsi, daVedere } from "./corsi";
 import {
   ClientForm, CreditForm, EventForm, EVENT_KIND, GoalForm, InvoiceForm, RecurringForm, STAGES, TASK_KIND, TASK_STATUS, TaskForm, TxForm,
 } from "./forms";
@@ -452,6 +452,12 @@ function Agenda({ saluta = false }: { saluta?: boolean }) {
   return (
     <>
       {saluta && chi && <p className="t-h2" style={{ margin: "4px 2px 2px" }}>Ciao {chi}.</p>}
+      {saluta && daVedere() > 0 && (
+        <button className="card hl" style={{ display: "block", width: "100%", textAlign: "left", marginBottom: 14 }} onClick={() => go("/corsi")}>
+          <div className="title">{daVedere() === 11 ? "Inizia da qui: 11 video brevi" : `Ti mancano ${daVedere()} video nei Corsi`}</div>
+          <div className="sub">Un minuto ciascuno. Parti dal primo, «Come lavoriamo».</div>
+        </button>
+      )}
       <div className="top"><div className="brand">Agenda</div><button className="btn sm" onClick={() => open("event")}>+ Nuovo</button></div>
       <div className="chips" style={{ marginBottom: 12 }}>
         <button className={"chip" + (!past ? " on" : "")} onClick={() => setPast(false)}>In arrivo</button>

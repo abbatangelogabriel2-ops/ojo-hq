@@ -3,6 +3,23 @@ import { useState } from "react";
 import { db, type Row } from "../shared/db";
 import { Field, go, Sheet, toast, useList } from "../shared/kit";
 
+// I nostri 11 video: stanno nel sito stesso, quindi ci sono sempre, anche senza righe nell'archivio.
+const NOSTRI_T: [string, string, string][] = [
+  ["Come lavoriamo", "Il percorso dalla richiesta al lavoro, in quattro passi.", "Inizia da qui"],
+  ["A che cosa servi tu", "I tuoi tre compiti: leggere le richieste, fare il riassunto, tenere d'occhio l'agenda.", "Inizia da qui"],
+  ["Che cosa dire a un cliente, e che cosa no", "Che cosa si può dire, che cosa mai, e la frase che salva sempre.", "Inizia da qui"],
+  ["REGIA in due minuti", "Dove trovi che cosa, e la prima cosa da fare: accendere le notifiche.", "Inizia da qui"],
+  ["Come nasce un video", "Dall'idea alla pubblicazione in sei passi: perché la data la dà solo Gabriel.", "Inizia da qui"],
+  ["I dati dei clienti", "Come si tengono al sicuro nomi, numeri e messaggi.", "Inizia da qui"],
+  ["Che cos'è Claude", "Lo strumento con cui lavora Gabriel. Guardalo prima dei video su Claude.", "Prima dei video su YouTube"],
+  ["Che cos'è un agente AI", "La differenza tra rispondere e fare. Guardalo prima dei video sugli agenti.", "Prima dei video su YouTube"],
+  ["Come funziona Instagram", "Perché un video va lontano e un altro no. Guardalo prima della guida sui Reels.", "Prima dei video su YouTube"],
+  ["I video fatti con l'AI", "Come lavora Gabriel con Higgsfield, e perché ogni prova costa.", "Prima dei video su YouTube"],
+  ["Parlare con un cliente", "Capire, non vendere: le domande giuste al telefono.", "Prima dei video su YouTube"],
+];
+export const NOSTRI: Row[] = NOSTRI_T.map(([t, body, area], i) => ({ id: "nostro-" + (i + 1), title: `${i + 1}. ${t}`, url: location.origin + `/corsi/${i + 1}.mp4`, area, kind: "video", lang: "it", minutes: 1, body, position: -200 + i }));
+/** Quanti dei nostri video questo telefono non ha ancora visto. */
+export const daVedere = () => { const v = letti(); return NOSTRI.filter((r) => !v.includes(r.id!)).length; };
 const TIPI: Record<string, string> = { video: "Video", lezione: "Lezione", aggiornamento: "Aggiornamento" };
 const VISTI = "regia-corsi-visti";
 const letti = (): string[] => { try { return JSON.parse(localStorage.getItem(VISTI) || "[]"); } catch { return []; } };
@@ -21,7 +38,10 @@ export function Corsi({ admin }: { admin: boolean }) {
   const [nuovo, setNuovo] = useState(false);
   const [visti, setVisti] = useState<string[]>(letti);
   const segna = (id: string) => { const v = visti.includes(id) ? visti.filter((x) => x !== id) : [...visti, id]; setVisti(v); try { localStorage.setItem(VISTI, JSON.stringify(v)); } catch { /* */ } };
-  const tutti: Row[] = rows ?? [];
+  const dalDb: Row[] = rows ?? [];
+  const path = (u: unknown) => { try { return new URL(String(u ?? "")).pathname; } catch { return ""; } };
+  // I nostri video vengono sempre dall'app; una loro copia nell'archivio non si mostra due volte.
+  const tutti: Row[] = [...NOSTRI, ...dalDb.filter((r) => !NOSTRI.some((n) => path(n.url) === path(r.url)))];
   // Chi collabora vede un contenuto dal giorno in cui esce; l'admin li vede tutti, con la data.
   const lista = admin ? tutti : tutti.filter((r) => !r.publish_at || String(r.publish_at) <= oggi());
   const prossimo = tutti.filter((r) => r.publish_at && String(r.publish_at) > oggi()).map((r) => String(r.publish_at)).sort()[0];
@@ -53,7 +73,7 @@ export function Corsi({ admin }: { admin: boolean }) {
           </div>
         </div>
       ))}
-      {lista.length === 0 && !err && <p className="empty">Ancora niente qui.</p>}
+      {lista.length === 0 && <p className="empty">Ancora niente qui.</p>}
       {!admin && prossimo && <p className="small mute" style={{ marginTop: 14 }}>Il prossimo esce il {new Date(prossimo + "T12:00:00").toLocaleDateString("it-IT", { day: "numeric", month: "long" })}.</p>}
       <div style={{ height: 76 }} />
       {open && (
@@ -64,7 +84,7 @@ export function Corsi({ admin }: { admin: boolean }) {
           {open.body && <div className="card"><div className="prose small" style={{ whiteSpace: "pre-wrap" }}>{open.body}</div></div>}
           {sicuro(open.url) && !nostro(open.url) && <a className="btn primary block mt" href={sicuro(open.url)} target="_blank" rel="noopener noreferrer">{ytId(open.url) ? "Guarda su YouTube" : "Apri"}</a>}
           <button className="btn block mt" onClick={() => segna(open.id!)}>{visti.includes(open.id!) ? "Segna come da vedere" : "Segna come visto"}</button>
-          {admin && <button className="btn block mt" style={{ color: "var(--red)" }} onClick={async () => { try { await db.remove("courses", open.id!); setOpen(null); reload?.(); toast("Tolto"); } catch { toast("Non riesco a toglierlo"); } }}>Elimina</button>}
+          {admin && !String(open.id).startsWith("nostro-") && <button className="btn block mt" style={{ color: "var(--red)" }} onClick={async () => { try { await db.remove("courses", open.id!); setOpen(null); reload?.(); toast("Tolto"); } catch { toast("Non riesco a toglierlo"); } }}>Elimina</button>}
         </Sheet>
       )}
       {admin && <Avvisa />}
