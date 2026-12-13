@@ -103,6 +103,18 @@ function Dettaglio({ r, nome, onClose }: { r: Row; nome: (id: string) => string;
       toast("Confermata e messa in agenda");
     } catch (e) { fail(e); }
   };
+  // Dopo la chiamata: l'incontro dal vivo, in agenda e con il messaggio di conferma pronto.
+  const [dal, setDal] = useState(""); const [dove, setDove] = useState(""); const [inc, setInc] = useState<string | null>(null);
+  const incontro = async () => {
+    const start = new Date(dal);
+    if (!dal || Number.isNaN(start.getTime())) return toast("Scegli giorno e ora dell'incontro");
+    try {
+      const client_id = await cliente();
+      await db.insert("events", { title: "Incontro con " + r.name, starts_at: start.toISOString(), ends_at: new Date(start.getTime() + 60 * 60000).toISOString(), kind: "appuntamento", client_id, notes: dove.trim().slice(0, 200) || null });
+      setInc(`Ciao ${first}, confermo l'incontro di ${start.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })} alle ${p2(start.getHours())}:${p2(start.getMinutes())}${dove.trim() ? ", " + dove.trim() : ""}. A presto!`);
+      toast("Incontro messo in agenda");
+    } catch (e) { fail(e); }
+  };
   const segna = async (status: string, msg: string) => { try { await db.update("requests", r.id!, { status }); setStato(status); toast(msg); } catch (e) { fail(e); } };
   const aperta = stato === "nuova" || stato === "proposta";
   return (
@@ -134,6 +146,16 @@ function Dettaglio({ r, nome, onClose }: { r: Row; nome: (id: string) => string;
         <div className="card" style={{ borderColor: "var(--venom)" }}>
           <div className="small">È in agenda. Adesso dillo a {first}:</div>
           <a className="btn primary block mt" href={scrivi(r.contact, conf)} target="_blank" rel="noopener noreferrer">{isMail(r.contact) ? "Manda la conferma per email" : "Manda la conferma su WhatsApp"}</a>
+        </div>
+      )}
+      {stato === "confermata" && (
+        <div className="card">
+          <div className="t-label">Dopo la chiamata</div>
+          <div style={{ height: 10 }} />
+          <Field label="Incontro dal vivo: giorno e ora"><input className="input" type="datetime-local" value={dal} onChange={(e) => setDal(e.target.value)} /></Field>
+          <Field label="Dove (facoltativo)"><input className="input" maxLength={120} placeholder="Da te in negozio, al bar…" value={dove} onChange={(e) => setDove(e.target.value)} /></Field>
+          <button className="btn block" onClick={incontro}>Fissa l'incontro</button>
+          {inc && <a className="btn primary block mt" href={scrivi(r.contact, inc)} target="_blank" rel="noopener noreferrer">{isMail(r.contact) ? "Manda la conferma per email" : "Manda la conferma su WhatsApp"}</a>}
         </div>
       )}
       {!r.client_id && stato !== "confermata" && <button className="btn block mt" onClick={async () => { try { await cliente(); toast("Aggiunto ai clienti"); } catch (e) { fail(e); } }}>Aggiungi ai clienti</button>}
