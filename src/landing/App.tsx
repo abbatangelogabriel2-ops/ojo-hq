@@ -1,6 +1,7 @@
 // Pagina pubblica da mettere in bio: una domanda («Che cosa ti serve?») e le risposte da toccare.
 // Manda la richiesta al server; in REGIA arriva come «nuova». Un appuntamento esiste solo dopo la conferma di Gabriel.
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { rays } from "./rays";
 
 type Prodotto = { id: string; nome: string; descr: string };
 type Cfg = { attiva: boolean; sottotitolo: string; prodotti: Prodotto[]; chiamate: boolean; instagram: string; titolare: string; email: string };
@@ -10,6 +11,13 @@ const p2 = (n: number) => String(n).padStart(2, "0");
 const day = (plus: number) => { const d = new Date(); d.setDate(d.getDate() + plus); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
 const EMAIL = /^[^\s@<>()"',;]+@[^\s@<>()"',;]+\.[a-z]{2,}$/i;
 const SUB = "Video, spot e agenti AI per le attività della Valtellina. Dimmi che cosa ti serve: ti rispondo io.";
+
+// Sta sempre al primo posto nella pagina: così resta acceso mentre il resto cambia.
+function Rays() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => (ref.current ? rays(ref.current) : undefined), []);
+  return <div className="lp3-rays" ref={ref} aria-hidden="true"><canvas /></div>;
+}
 
 export default function App() {
   const [cfg, setCfg] = useState<Cfg | null | "spenta">(null);
@@ -47,57 +55,50 @@ export default function App() {
   };
 
   const ig = cfg && cfg !== "spenta" ? cfg.instagram : "gab.riel.it";
-  // Il campo venom in cima: marchio, domanda grande, e sotto il retino che porta alla grafite.
-  const Hero = ({ titolo, children }: { titolo: [string, string?]; children?: ReactNode }) => (
-    <section className="fld fld-venom lp2-hero">
-      <div className="in">
-        <div className="lp2-top"><span className="brand">Gabriel<i>.</i></span><a href={"https://instagram.com/" + ig} rel="noopener noreferrer">@{ig}</a></div>
-        <h1 className="lp2-h">{titolo[1] ? <><span className="a">{titolo[0]}</span><span className="b">{titolo[1]}</span></> : <span className="b">{titolo[0]}</span>}</h1>
-        {children}
-      </div>
-      <div className="fld-edge to-g" aria-hidden="true" />
-    </section>
+  // La testa della pagina: marchio, spia di stato, domanda grande. Dietro, il fascio di luce.
+  const testa = (stato: [string, boolean], a: string, b?: string) => (
+    <>
+      <header className="lp3-top"><span className="brand">Gabriel<i>.</i></span><a href={"https://instagram.com/" + ig} rel="noopener noreferrer">@{ig}</a></header>
+      <p className="lp3-chip"><i className={"dot" + (stato[1] ? " on" : "")} aria-hidden="true" />{stato[0]}</p>
+      <h1 className="lp3-h">{b ? <>{a} <em>{b}</em></> : <em>{a}</em>}</h1>
+    </>
   );
-  if (cfg === null) return <main><Hero titolo={["Che cosa", "ti serve?"]} /></main>;
+  if (cfg === null) return <main className="lp3"><Rays />{testa(["Un momento", false], "Che cosa", "ti serve?")}</main>;
   if (cfg === "spenta") return (
-    <main>
-      <Hero titolo={["Che cosa", "ti serve?"]}>
-        <p className="lp2-sub">{SUB}</p>
-        <a className="btn lp-send" href={"https://instagram.com/" + ig} rel="noopener noreferrer">Scrivimi su Instagram</a>
-        <p className="lp-note">Il modulo delle richieste apre a breve. Intanto su Instagram ti rispondo io.</p>
-      </Hero>
+    <main className="lp3">
+      <Rays />
+      {testa(["Il modulo apre a breve", false], "Che cosa", "ti serve?")}
+      <p className="lp3-sub">{SUB}</p>
+      <a className="btn primary lp-send" href={"https://instagram.com/" + ig} rel="noopener noreferrer">Scrivimi su Instagram</a>
+      <p className="lp-note">Il modulo delle richieste apre a breve. Intanto su Instagram ti rispondo io.</p>
     </main>
   );
   if (stato === "ok") return (
-    <main>
-      <Hero titolo={["Ricevuto."]}>
-        <p className="lp2-sub">Grazie {f.nome.trim().split(/\s+/)[0]}. Leggo io la tua richiesta e ti rispondo di persona al contatto che mi hai lasciato.</p>
-        {chiamata && <p className="lp2-sub" style={{ marginTop: 10 }}>L'orario della chiamata vale quando te lo confermo io.</p>}
-        <a className="btn lp-send" href={"https://instagram.com/" + ig} rel="noopener noreferrer">Intanto guarda i miei lavori</a>
-      </Hero>
+    <main className="lp3">
+      <Rays />
+      {testa(["Richiesta arrivata", true], "Ricevuto.")}
+      <p className="lp3-sub">Grazie {f.nome.trim().split(/\s+/)[0]}. Leggo io la tua richiesta e ti rispondo di persona al contatto che mi hai lasciato.</p>
+      {chiamata && <p className="lp3-sub">L'orario della chiamata vale quando te lo confermo io.</p>}
+      <a className="btn lp-send" href={"https://instagram.com/" + ig} rel="noopener noreferrer">Intanto guarda i miei lavori</a>
     </main>
   );
   return (
-    <main>
-      <Hero titolo={["Che cosa", "ti serve?"]}><p className="lp2-sub">{cfg.sottotitolo || SUB}</p></Hero>
+    <main className="lp3">
+      <Rays />
+      {testa(["Richieste aperte", true], "Che cosa", "ti serve?")}
+      <p className="lp3-sub">{cfg.sottotitolo || SUB}</p>
 
-      <section className="fld fld-grafite lp2-opts">
-        <div className="in">
-          <div className="lp-opts">
-            {cfg.prodotti.map((p) => (
-              <button key={p.id} type="button" className="lp-opt" aria-pressed={scelti.includes(p.id)} onClick={() => tocca(p.id)}>
-                <i className="lp-box" aria-hidden="true" />
-                <div><b>{p.nome}</b>{p.descr && <span>{p.descr}</span>}</div>
-              </button>
-            ))}
-          </div>
-          <p className="lp-note">Vuoi vedere come risponde un agente? <a href="./demo/">Prova la demo</a>.</p>
-        </div>
-        <div className="fld-edge to-o" aria-hidden="true" />
-      </section>
+      <div className="lp-opts">
+        {cfg.prodotti.map((p) => (
+          <button key={p.id} type="button" className="lp-opt" aria-pressed={scelti.includes(p.id)} onClick={() => tocca(p.id)}>
+            <i className="lp-box" aria-hidden="true" />
+            <div><b>{p.nome}</b>{p.descr && <span>{p.descr}</span>}</div>
+          </button>
+        ))}
+      </div>
+      <p className="lp-note">Vuoi vedere come risponde un agente? <a href="./demo/">Prova la demo</a>.</p>
 
-      <section className="fld fld-osso lp2-form">
-        <div className="in">
+      <section>
           <h2 className="lp-q">Raccontami in due righe</h2>
           <p className="lp-hint">Che attività hai e che cosa vorresti ottenere. Se non lo sai ancora, va bene lo stesso.</p>
           <textarea className="input" rows={4} maxLength={1500} value={f.messaggio} onChange={set("messaggio")} aria-label="Raccontami in due righe" />
@@ -142,12 +143,11 @@ export default function App() {
             <span>Ho letto come vengono usati i miei dati e voglio essere ricontattato.</span>
           </label>
           {errore && <p className="lp-err" role="alert">{errore}</p>}
-          <button type="button" className="btn lp-send" disabled={stato === "invio"} onClick={invia}>{stato === "invio" ? "Mando la richiesta…" : "Manda la richiesta"}</button>
+          <button type="button" className="btn primary lp-send" disabled={stato === "invio"} onClick={invia}>{stato === "invio" ? "Mando la richiesta…" : "Manda la richiesta"}</button>
           <details>
             <summary>Come vengono usati i tuoi dati</summary>
             <p>Li riceve {cfg.titolare}, che li usa solo per rispondere alla tua richiesta e, se lo chiedi, per fissare una chiamata. Non li passa ad altri, salvo i servizi tecnici che ospitano il sito e il suo archivio. Li tiene per dodici mesi dall'ultimo contatto, poi li cancella. Puoi chiedere in ogni momento di vederli, correggerli o farli cancellare scrivendo a <a href={"mailto:" + cfg.email}>{cfg.email}</a>.</p>
           </details>
-        </div>
       </section>
     </main>
   );
