@@ -14,7 +14,7 @@ const FOTO = import.meta.env.VITE_FOTO === "1";
 const BOZZA = "richiesta-bozza";
 const LOCALE: Cfg = { attiva: false, sottotitolo: "", chiamate: false, instagram: "gab.riel.it", titolare: "", email: "",
   prodotti: [{ id: "video-mese", nome: "Video per i social, ogni mese", descr: "Li penso, li giro e li monto io. Tu pubblichi." }, { id: "spot", nome: "Uno spot o un video speciale", descr: "Per un lancio, un evento, una stagione." },
-    { id: "agente", nome: "Un agente che risponde ai tuoi clienti", descr: "Sul tuo sito o da un link, anche quando sei chiuso." }, { id: "non-so", nome: "Non lo so ancora", descr: "Raccontami l'attività e ti dico io da dove partire." }] };
+    { id: "agente", nome: "Un agente AI", descr: "Risponde ai tuoi clienti o sbriga lavoro al posto tuo, anche quando sei chiuso." }, { id: "sito", nome: "Un sito internet", descr: "Una pagina che spiega cosa fai e ti porta richieste." }, { id: "non-so", nome: "Non lo so ancora", descr: "Raccontami l'attività e ti dico io da dove partire." }] };
 const copia = async (t: string) => {
   try { await navigator.clipboard.writeText(t); return true; } catch { /* provo il modo vecchio */ }
   try { const a = document.createElement("textarea"); a.value = t; a.setAttribute("readonly", ""); a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select(); const ok = document.execCommand("copy"); a.remove(); return ok; } catch { return false; }

@@ -8,7 +8,8 @@ import { useSetting } from "./rotta";
 const PRODOTTI = [
   { id: "video-mese", nome: "Video per i social, ogni mese", descr: "Li penso, li giro e li monto io. Tu pubblichi." },
   { id: "spot", nome: "Uno spot o un video speciale", descr: "Per un lancio, un evento, una stagione." },
-  { id: "agente", nome: "Un agente che risponde ai tuoi clienti", descr: "Sul tuo sito o da un link, anche quando sei chiuso." },
+  { id: "agente", nome: "Un agente AI", descr: "Risponde ai tuoi clienti o sbriga lavoro al posto tuo, anche quando sei chiuso." },
+  { id: "sito", nome: "Un sito internet", descr: "Una pagina che spiega cosa fai e ti porta richieste." },
   { id: "non-so", nome: "Non lo so ancora", descr: "Raccontami l'attività e ti dico io da dove partire." },
 ];
 const FASCIA: Record<string, [string, number]> = { mattina: ["mattina, tra le 9 e le 12", 10], pranzo: ["pausa pranzo, tra le 12 e le 14", 13], pomeriggio: ["pomeriggio, tra le 14 e le 18", 15], sera: ["sera, tra le 18 e le 21", 18] };
