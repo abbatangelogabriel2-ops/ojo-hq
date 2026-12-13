@@ -55,7 +55,7 @@ export function Richieste({ admin = true }: { admin?: boolean }) {
   const accesa = landing.attiva === true && String(landing.titolare ?? "").trim().length >= 3 && isMail(landing.email);
   return (
     <>
-      <div className="top"><button className="btn sm" onClick={() => go("/altro")}>‹ Altro</button>{admin && <button className="btn sm" onClick={() => setPagina(true)}>Pagina pubblica</button>}</div>
+      <div className="top">{admin ? <button className="btn sm" onClick={() => go("/altro")}>‹ Altro</button> : <span />}{admin && <button className="btn sm" onClick={() => setPagina(true)}>Pagina pubblica</button>}</div>
       <div className="brand">Richieste</div>
       <p className="small mute">Arrivano dalla pagina «Che cosa ti serve?». {!admin ? "Qui puoi leggerle; a rispondere e confermare ci pensa Gabriel." : accesa ? "La pagina è accesa." : "La pagina è spenta: si accende da «Pagina pubblica»."}</p>
       {err && <p className="small" style={{ color: "var(--amber)" }}>La tabella delle richieste non c'è ancora: va incollato il file SQL in Supabase.</p>}

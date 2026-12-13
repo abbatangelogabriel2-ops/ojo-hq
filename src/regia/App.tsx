@@ -68,7 +68,7 @@ function Shell({ admin }: { admin: boolean }) {
   switch (p[0]) {
     case undefined: screen = <Home />; break;
     case "soldi": screen = <Money />; break;
-    case "clienti": screen = p[1] ? <ClientDetail id={p[1]} admin={admin} /> : <Clients filter={route.q.get("f")} />; break;
+    case "clienti": screen = p[1] ? <ClientDetail id={p[1]} admin={admin} /> : <Clients filter={route.q.get("f")} admin={admin} />; break;
     case "agenda": screen = <Agenda />; break;
     case "lavori": screen = <Work />; break;
     case "rotta": screen = <Rotta />; break;
@@ -96,6 +96,7 @@ function Shell({ admin }: { admin: boolean }) {
       ]
     : [
         { to: "/agenda", label: "Agenda", icon: icons.cal },
+        { to: "/richieste", label: "Richieste", icon: icons.tasks },
         { to: "/clienti", label: "Clienti", icon: icons.people },
         { to: "/altro", label: "Altro", icon: icons.more },
       ];
@@ -332,7 +333,7 @@ function Money() {
 }
 
 // ───────── Clienti ─────────
-function Clients({ filter }: { filter: string | null }) {
+function Clients({ filter, admin = true }: { filter: string | null; admin?: boolean }) {
   const { rows } = useList("clients", { order: "updated_at" });
   const [q, setQ] = useState("");
   const f = filter ?? "tutti";
@@ -344,10 +345,10 @@ function Clients({ filter }: { filter: string | null }) {
   return (
     <>
       <div className="top"><div className="brand">Clienti</div><button className="btn sm" onClick={() => open("client")}>+ Nuovo</button></div>
-      <div className="grid2" style={{ marginBottom: 14 }}>
+      {admin && <div className="grid2" style={{ marginBottom: 14 }}>
         <div className="card stat"><span className="t-label">Attivi al mese</span><b className="venom">{eur(monthly)}</b></div>
         <div className="card stat" style={{ marginTop: 0 }}><span className="t-label">In preventivo</span><b>{eur(pipeline)}</b></div>
-      </div>
+      </div>}
       <input className="input" placeholder="Cerca" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 10 }} />
       <div className="chips" style={{ marginBottom: 12 }}>
         {[["tutti", "Tutti"], ["potenziali", "Potenziali"], ["attivi", "Attivi"], ["persi", "Persi"]].map(([v, l]) => (
@@ -503,7 +504,7 @@ function Work() {
 function More({ admin }: { admin: boolean }) {
   const items = admin
     ? [["../stato", "Stato del sistema: cosa è acceso"], ["../richieste", "Richieste dalla pagina"], ["../squadra", "Squadra di agenti"], ["../agenti", "Agenti dei clienti"], ["../rotta", "Rotta verso il traguardo"], ["../piano", "Piano settimana per settimana"], ["../messaggi", "Listino e messaggi pronti"], ["../video", "Numeri dei video"], ["obiettivi", "Obiettivi del mese"], ["crediti", "Crediti AI"], ["fatture", "Fatture per il commercialista"], ["impostazioni", "Impostazioni"]]
-    : [["../richieste", "Richieste dalla pagina"], ["impostazioni", "Impostazioni"]];
+    : [["impostazioni", "Impostazioni"]];
   return (
     <>
       <div className="top"><div className="brand">Altro</div></div>
@@ -623,7 +624,7 @@ function Settings({ admin }: { admin: boolean }) {
           }}>{fid ? "Attivo" : "Attiva"}</button>
         </div>
         <div className="row" style={{ cursor: "default" }}>
-          <div className="grow"><div className="title">Notifiche</div><div className="sub">{admin ? "Appuntamenti, pagamenti, consegne, crediti, riepilogo del lunedì" : "Promemoria degli appuntamenti"}</div></div>
+          <div className="grow"><div className="title">Notifiche</div><div className="sub">{admin ? "Appuntamenti, pagamenti, consegne, crediti, riepilogo del lunedì" : "Richieste nuove e promemoria degli appuntamenti"}</div></div>
           <button className="btn sm" onClick={() => enablePush("regia").then(() => toast("Notifiche attive")).catch((e) => toast(e.message))}>Attiva</button>
         </div>
         {!DEMO && <button className="row" onClick={() => setPwOpen(true)}><span className="grow title">Imposta o cambia password</span><span className="mute">›</span></button>}
