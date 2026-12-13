@@ -1,0 +1,58 @@
+// Stato del sistema: una pagina sola che dice che cosa è acceso, che cosa manca e dove si sistema (telefono o computer).
+// Legge soltanto: chiede al sito e all'archivio se rispondono. Non mostra chiavi e non cambia niente.
+import { useEffect, useState } from "react";
+import { DEMO, supabase } from "../shared/db";
+import { go, useList } from "../shared/kit";
+
+type Voce = { nome: string; ok: boolean | null; testo: string; dove?: "telefono" | "computer"; vai?: string };
+const tabella = async (t: string) => { if (!supabase) return null; const { error } = await supabase.from(t).select("id").limit(1); return !error; };
+const chiedi = async (u: string) => { try { const r = await fetch(u); return { status: r.status, j: await r.json().catch(() => null) }; } catch { return { status: 0, j: null }; } };
+
+export function Stato() {
+  const [voci, setVoci] = useState<Voce[] | null>(null);
+  const { rows: settings } = useList("settings");
+  const cal = settings.some((s: any) => s.key === "cal_key" && s.value);
+
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      const [archivio, richieste, agenti, pagina, squadra] = await Promise.all([tabella("clients"), tabella("requests"), tabella("agent_reports"), chiedi("/api/richiesta"), chiedi("/api/squadra")]);
+      if (!vivo) return;
+      const server = pagina.status === 200 && typeof pagina.j?.attiva === "boolean";
+      const push = typeof Notification !== "undefined" && Notification.permission === "granted";
+      setVoci([
+        DEMO ? { nome: "Archivio dei dati", ok: null, testo: "Stai guardando l'anteprima con dati di esempio." }
+          : { nome: "Archivio dei dati", ok: archivio === true, testo: archivio ? "Risponde: i tuoi dati si salvano." : "Non risponde. Controlla la connessione o rientra con il tuo accesso.", dove: archivio ? undefined : "telefono" },
+        DEMO ? { nome: "Tabelle nuove", ok: null, testo: "Nell'anteprima non servono." }
+          : { nome: "Tabelle nuove (richieste, agenti)", ok: richieste === true && agenti === true, testo: richieste && agenti ? "Ci sono." : "Mancano: va incollato in Supabase il file «incolla-in-supabase».", dove: richieste && agenti ? undefined : "computer" },
+        { nome: "Server del sito", ok: server, testo: server ? "Risponde: la pagina può ricevere richieste." : "Chiuso: manca la chiave del server su Vercel. Intanto la pagina funziona via Instagram.", dove: server ? undefined : "computer" },
+        { nome: "Pagina per i clienti", ok: pagina.j?.attiva === true, testo: pagina.j?.attiva === true ? "Accesa: le richieste arrivano qui in REGIA." : server ? "Spenta: si accende da Richieste, pulsante Pagina. Intanto funziona via Instagram." : "Si accende dopo il server. Intanto funziona via Instagram.", dove: pagina.j?.attiva === true ? undefined : "telefono", vai: "/richieste" },
+        { nome: "Squadra di agenti", ok: squadra.j?.attiva === true, testo: squadra.j?.attiva === true ? "Accesa: puoi farle domande." : "Spenta: manca la chiave Anthropic su Vercel.", dove: squadra.j?.attiva === true ? undefined : "computer", vai: "/squadra" },
+        { nome: "Notifiche su questo telefono", ok: push, testo: push ? "Attive." : "Non attive su questo dispositivo: si accendono da Impostazioni.", dove: push ? undefined : "telefono", vai: "/altro/impostazioni" },
+        { nome: "Calendario", ok: cal, testo: cal ? "Collegamento creato." : "Da creare: Richieste, pulsante Pagina, in fondo.", dove: cal ? undefined : "telefono", vai: "/richieste" },
+      ]);
+    })();
+    return () => { vivo = false; };
+  }, [cal]);
+
+  const pronte = voci ? voci.filter((v) => v.ok === true).length : 0, contate = voci ? voci.filter((v) => v.ok !== null).length : 0;
+  return (
+    <>
+      <div className="top"><div className="brand">Stato</div><button className="btn sm" onClick={() => go("/altro")}>‹ Altro</button></div>
+      <div className="card hl">
+        <div className="t-label">Pezzi accesi</div>
+        <div className="t-hero" style={{ margin: "8px 0" }}>{voci ? `${pronte} su ${contate}` : "…"}</div>
+        <div className="small mute">{!voci ? "Controllo che cosa risponde." : pronte === contate ? "È tutto acceso." : "Qui sotto, per ogni pezzo spento, che cosa fare e da dove."}</div>
+      </div>
+      <div className="rows mt">
+        {(voci ?? []).map((v) => (
+          <button key={v.nome} className="row" style={{ alignItems: "flex-start" }} onClick={() => v.vai && go(v.vai)}>
+            <span className={"dot" + (v.ok ? " on" : "")} style={{ marginTop: 7, background: v.ok === false ? "var(--amber)" : undefined }} />
+            <div className="grow"><div className="title" style={{ whiteSpace: "normal" }}>{v.nome}</div><div className="small mute" style={{ whiteSpace: "normal" }}>{v.testo}</div></div>
+            {v.dove && <span className={"pill " + (v.dove === "computer" ? "a" : "")}>{v.dove}</span>}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}

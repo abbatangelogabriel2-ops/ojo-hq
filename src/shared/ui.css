@@ -286,13 +286,13 @@ body:has(.lp4)::before, body:has(.lp4)::after { display: none; }
 .lp4-foot a { color: var(--bone); }
 
 /* Il segnaposto: Tirano sulla carta. */
-.lp4-hero > .lp4-pin { position: absolute; left: 58%; top: 31%; z-index: 1; display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 10.5px; font-weight: 500; letter-spacing: .07em; text-transform: uppercase; color: var(--ink); pointer-events: none; }
+.lp4-hero > .lp4-pin { position: absolute; left: 58%; top: 150px; z-index: 1; display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 10.5px; font-weight: 500; letter-spacing: .07em; text-transform: uppercase; color: var(--ink); pointer-events: none; }
 .lp4-pin i { width: 11px; height: 11px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 5px var(--venom), 0 0 0 6.5px var(--ink); }
 .lp4-pin span { padding: 4px 8px; border-radius: 7px; background: var(--ink); color: var(--paper); }
 /* La foto: lui in mezzo alla carta. La riga in serif gli passa sopra e cambia colore dove lo incontra; l'evidenziatore gli passa davanti. */
 .lp4-hero > .lp4-me { position: absolute; z-index: 1; right: -9%; top: 86px; height: 520px; width: auto; pointer-events: none; -webkit-user-select: none; user-select: none;
   -webkit-mask-image: linear-gradient(#000 80%, transparent 99%); mask-image: linear-gradient(#000 80%, transparent 99%); }
-.con-foto > .lp4-pin { left: 6%; top: 30%; }
+.con-foto > .lp4-pin { left: 6%; top: 250px; }
 /* Il blocco del titolo non deve isolarsi, altrimenti la riga in serif non "vede" né la carta né la foto sotto di sé. */
 .con-foto > .lp4-body { z-index: auto; }
 .con-foto .lp4-body > :not(.lp4-h), .con-foto .lp4-h span { position: relative; z-index: 2; }
@@ -302,6 +302,8 @@ body:has(.lp4)::before, body:has(.lp4)::after { display: none; }
   .lp4-hero > .lp4-me { right: 24%; top: 6vh; height: 96vh; -webkit-mask-image: linear-gradient(#000 86%, transparent 100%); mask-image: linear-gradient(#000 86%, transparent 100%); }
   .con-foto > .lp4-pin { left: 12%; top: 30%; }
 }
+.lp4-testo { background: rgba(251, 250, 246, .85) !important; border: 1.5px solid var(--ink) !important; border-radius: 14px !important; padding: 13px 14px !important; font-size: 16px !important; color: var(--ink); margin-bottom: 14px; min-height: 0; }
+.lp4-link { border: 0; background: none; padding: 0; color: var(--ink); text-decoration: underline; cursor: pointer; font-size: inherit; }
 /* I tre passi: è una sequenza vera, quindi è numerata. */
 .lp4-k2 { margin-top: 40px; }
 .lp4-steps { list-style: none; margin: 0; padding: 0; counter-reset: p; border-top: 1px solid var(--rule); }

@@ -13,6 +13,13 @@ const EMAIL = /^[^\s@<>()"',;]+@[^\s@<>()"',;]+\.[a-z]{2,}$/i;
 // La foto in testa alla pagina: si accende quando il file io.webp è in public/ (VITE_FOTO=1 nella build).
 const FOTO = import.meta.env.VITE_FOTO === "1";
 const BOZZA = "richiesta-bozza";
+const LOCALE: Cfg = { attiva: false, sottotitolo: "", chiamate: false, instagram: "gab.riel.it", titolare: "", email: "",
+  prodotti: [{ id: "video-mese", nome: "Video per i social, ogni mese", descr: "Li penso, li giro e li monto io. Tu pubblichi." }, { id: "spot", nome: "Uno spot o un video speciale", descr: "Per un lancio, un evento, una stagione." },
+    { id: "agente", nome: "Un agente che risponde ai tuoi clienti", descr: "Sul tuo sito o da un link, anche quando sei chiuso." }, { id: "non-so", nome: "Non lo so ancora", descr: "Raccontami l'attività e ti dico io da dove partire." }] };
+const copia = async (t: string) => {
+  try { await navigator.clipboard.writeText(t); return true; } catch { /* provo il modo vecchio */ }
+  try { const a = document.createElement("textarea"); a.value = t; a.setAttribute("readonly", ""); a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select(); const ok = document.execCommand("copy"); a.remove(); return ok; } catch { return false; }
+};
 const PASSI: [string, string][] = [["Scegli e scrivi", "Due minuti, senza impegno."], ["Ti rispondo io", "Di persona, al contatto che mi lasci."], ["Ci sentiamo, se vuoi", "L'orario vale quando te lo confermo."]];
 const SUB = "Video, spot e agenti AI per le attività della Valtellina. Dimmi che cosa ti serve: ti rispondo io.";
 
@@ -29,13 +36,17 @@ const Nastro = ({ voci, cls }: { voci: string[]; cls: string }) => (
 );
 
 export default function App() {
-  const [cfg, setCfg] = useState<Cfg | null | "spenta">(null);
+  const [cfg, setCfg] = useState<Cfg | null>(null);
+  // Senza server (chiavi non ancora messe, o pagina spenta da REGIA) la pagina funziona lo stesso: la richiesta si copia e parte dalla chat di Instagram.
+  const [diretto, setDiretto] = useState(false);
+  const [testo, setTesto] = useState("");
+  const [copiato, setCopiato] = useState(false);
   const [scelti, setScelti] = useState<string[]>([]);
   const [f, setF] = useState({ messaggio: "", nome: "", attivita: "", contatto: "", sito: "" });
   const [chiamata, setChiamata] = useState(false);
   const [fasce, setFasce] = useState<Fascia[]>([{ giorno: day(1), fascia: "pomeriggio" }]);
   const [consenso, setConsenso] = useState(false);
-  const [stato, setStato] = useState<"form" | "invio" | "ok">("form");
+  const [stato, setStato] = useState<"form" | "invio" | "ok" | "copiato">("form");
   const [errore, setErrore] = useState("");
   const t0 = useRef(Date.now());
   const modulo = useRef<HTMLElement>(null);
@@ -66,13 +77,26 @@ export default function App() {
   }, [cfg, stato]);
 
   useEffect(() => {
-    fetch("/api/richiesta").then(async (r) => { const j = r.ok ? await r.json() : null; const ok = j && j.attiva === true && Array.isArray(j.prodotti); setCfg(ok ? j : "spenta"); if (ok) setScelti((p) => p.filter((id) => j.prodotti.some((x: Prodotto) => x.id === id))); }).catch(() => setCfg("spenta"));
+    const locale = () => { setCfg(LOCALE); setDiretto(true); };
+    fetch("/api/richiesta").then(async (r) => {
+      const j = r.ok ? await r.json() : null;
+      if (j && j.attiva === true && Array.isArray(j.prodotti)) { setCfg(j); setScelti((p) => p.filter((id) => j.prodotti.some((x: Prodotto) => x.id === id))); }
+      else locale();
+    }).catch(locale);
   }, []);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
   const tocca = (id: string) => setScelti((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
   const invia = async () => {
-    if (stato === "invio" || !cfg || cfg === "spenta") return;
+    if (stato === "invio" || !cfg) return;
+    if (diretto) {
+      const nomi = cfg.prodotti.filter((p) => scelti.includes(p.id)).map((p) => p.nome);
+      if (!nomi.length && f.messaggio.trim().length < 10) return setErrore("Scegli che cosa ti serve o raccontalo in due righe.");
+      if (f.nome.trim().length < 2) return setErrore("Scrivi come ti chiami.");
+      const t = ["Ciao Gabriel, sono " + f.nome.trim() + (f.attivita.trim() ? " (" + f.attivita.trim() + ")" : "") + ".", nomi.length ? "Mi serve: " + nomi.join(", ") + "." : "", f.messaggio.trim()].filter(Boolean).join("\n");
+      setErrore(""); setTesto(t); setCopiato(await copia(t)); setStato("copiato"); window.scrollTo(0, 0);
+      return;
+    }
     const contatto = f.contatto.trim(), cifre = contatto.replace(/\D/g, "");
     if (!scelti.length && f.messaggio.trim().length < 10) return setErrore("Scegli che cosa ti serve o raccontalo in due righe.");
     if (f.nome.trim().length < 2) return setErrore("Scrivi come ti chiami.");
@@ -89,7 +113,7 @@ export default function App() {
     setStato("form");
   };
 
-  const ig = cfg && cfg !== "spenta" ? cfg.instagram : "gab.riel.it";
+  const ig = cfg ? cfg.instagram : "gab.riel.it";
   // La testa: carta chiara, curve di livello, la domanda grande. Il venom è l'evidenziatore.
   const testa = (stato: [string, boolean], a: string, b: string | undefined, sotto: ReactNode) => (
     <section className={"lp4-hero" + (FOTO ? " con-foto" : "")}>
@@ -111,16 +135,17 @@ export default function App() {
     <footer className="lp4-foot">
       <div className="lp4-word" aria-hidden="true"><span>Gab</span><b>riel</b></div>
       <p>Video, spot e agenti AI. Tirano, Valtellina. <a href={"https://instagram.com/" + ig} rel="noopener noreferrer">@{ig}</a></p>
-      {cfg && cfg !== "spenta" && <p className="lp4-legal">{cfg.titolare}</p>}
+      {cfg && !diretto && <p className="lp4-legal">{cfg.titolare}</p>}
     </footer>
   );
   if (cfg === null) return <main className="lp4">{testa(["Un momento", false], "Che cosa", "ti serve?", null)}</main>;
-  if (cfg === "spenta") return (
+  if (stato === "copiato") return (
     <main className="lp4">
-      {testa(["Il modulo apre a breve", false], "Che cosa", "ti serve?", <>
-        <p className="lp4-sub">{SUB}</p>
-        <a className="btn lp-send" href={"https://instagram.com/" + ig} rel="noopener noreferrer">Scrivimi su Instagram</a>
-        <p className="lp-note">Il modulo delle richieste apre a breve. Intanto su Instagram ti rispondo io.</p>
+      {testa(["Rispondo su Instagram", true], copiato ? "Copiato." : "Quasi fatto.", undefined, <>
+        <p className="lp4-sub">{copiato ? "La tua richiesta è copiata. Apri la chat, tieni premuto nel campo del messaggio e scegli Incolla." : "Copia il testo qui sotto, poi apri la chat e incollalo nel messaggio."}</p>
+        <textarea className="input lp4-testo" readOnly rows={5} value={testo} aria-label="La tua richiesta" onFocus={(e) => e.target.select()} />
+        <a className="btn lp-send" href={"https://ig.me/m/" + ig} rel="noopener noreferrer">Apri la chat su Instagram</a>
+        <p className="lp-note"><button type="button" className="lp4-link" onClick={async () => setCopiato(await copia(testo))}>Copia di nuovo</button> · <button type="button" className="lp4-link" onClick={() => setStato("form")}>Torna a modificare</button></p>
       </>)}
       {piede}
     </main>
@@ -138,7 +163,7 @@ export default function App() {
   const nomiScelti = cfg.prodotti.filter((p) => scelti.includes(p.id)).map((p) => p.nome);
   return (
     <main className="lp4">
-      {testa(["Richieste aperte", true], "Che cosa", "ti serve?", <>
+      {testa([diretto ? "Rispondo su Instagram" : "Richieste aperte", true], "Che cosa", "ti serve?", <>
         <p className="lp4-sub">{cfg.sottotitolo || SUB}</p>
         <a className="lp4-go" href="#scegli"><span>Scegli qui sotto</span><i aria-hidden="true" /></a>
       </>)}
@@ -156,7 +181,7 @@ export default function App() {
         </div>
         <p className="lp-note">Vuoi vedere come risponde un agente? <a href="./demo/">Prova la demo</a>.</p>
         <h2 className="lp4-k lp4-k2">Poi che cosa succede</h2>
-        <ol className="lp4-steps">{PASSI.map(([a, b]) => <li key={a}><b>{a}</b><span>{b}</span></li>)}</ol>
+        <ol className="lp4-steps">{PASSI.map(([a, b], i) => <li key={a}><b>{a}</b><span>{diretto && i === 1 ? "Di persona, nella chat di Instagram." : b}</span></li>)}</ol>
         <div className="lp4-band" aria-hidden="true"><Nastro voci={COSE} cls="s" /><Nastro voci={PAESI} cls="g" /></div>
       </section>
 
@@ -166,14 +191,14 @@ export default function App() {
           <p className="lp-hint">Che attività hai e che cosa vorresti ottenere. Se non lo sai ancora, va bene lo stesso.</p>
           <textarea className="input" rows={4} maxLength={1500} value={f.messaggio} onChange={set("messaggio")} aria-label="Raccontami in due righe" />
 
-          <h2 className="lp-q">Dove ti rispondo?</h2>
-          <p className="lp-hint">Ti scrivo io, nessun altro.</p>
+          <h2 className="lp-q">{diretto ? "Chi sei?" : "Dove ti rispondo?"}</h2>
+          <p className="lp-hint">{diretto ? "Ti rispondo io, nella chat." : "Ti scrivo io, nessun altro."}</p>
           <label className="field"><span>Come ti chiami</span><input className="input" maxLength={80} autoComplete="name" value={f.nome} onChange={set("nome")} /></label>
           <label className="field"><span>La tua attività (se ne hai una)</span><input className="input" maxLength={100} autoComplete="organization" value={f.attivita} onChange={set("attivita")} /></label>
-          <label className="field"><span>Email o numero di telefono</span><input className="input" maxLength={120} inputMode="email" autoCapitalize="none" autoComplete="email" value={f.contatto} onChange={set("contatto")} /></label>
+          {!diretto && <label className="field"><span>Email o numero di telefono</span><input className="input" maxLength={120} inputMode="email" autoCapitalize="none" autoComplete="email" value={f.contatto} onChange={set("contatto")} /></label>}
           <div className="lp-trap" aria-hidden="true"><label>Sito<input tabIndex={-1} autoComplete="off" value={f.sito} onChange={set("sito")} /></label></div>
 
-          {cfg.chiamate && (
+          {cfg.chiamate && !diretto && (
             <>
               <h2 className="lp-q">Vuoi parlarne a voce?</h2>
               <div className="lp-opts">
@@ -200,17 +225,18 @@ export default function App() {
             </>
           )}
 
-          <label className="lp-check">
+          {!diretto && <label className="lp-check">
             <input type="checkbox" checked={consenso} onChange={(e) => setConsenso(e.target.checked)} />
             <i className="lp-box" aria-hidden="true" />
             <span>Ho letto come vengono usati i miei dati e voglio essere ricontattato.</span>
-          </label>
+          </label>}
           {errore && <p className="lp-err" role="alert">{errore}</p>}
-          <button type="button" className="btn lp-send" disabled={stato === "invio"} onClick={invia}>{stato === "invio" ? "Mando la richiesta…" : "Manda la richiesta"}</button>
-          <details>
+          <button type="button" className="btn lp-send" disabled={stato === "invio"} onClick={invia}>{diretto ? "Copia e continua su Instagram" : stato === "invio" ? "Mando la richiesta…" : "Manda la richiesta"}</button>
+          {diretto && <p className="lp-note">Qui non salvo niente: il messaggio lo mandi tu, dalla tua chat.</p>}
+          {!diretto && <details>
             <summary>Come vengono usati i tuoi dati</summary>
             <p>Li riceve {cfg.titolare}, che li usa solo per rispondere alla tua richiesta e, se lo chiedi, per fissare una chiamata. Non li passa ad altri, salvo i servizi tecnici che ospitano il sito e il suo archivio. Li tiene per dodici mesi dall'ultimo contatto, poi li cancella. Puoi chiedere in ogni momento di vederli, correggerli o farli cancellare scrivendo a <a href={"mailto:" + cfg.email}>{cfg.email}</a>.</p>
-          </details>
+          </details>}
       </section>
       {piede}
       {/* La barra che accompagna: compare dopo la prima scelta e sparisce quando il modulo è in vista. */}

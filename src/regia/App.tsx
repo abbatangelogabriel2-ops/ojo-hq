@@ -8,6 +8,7 @@ import { daysSince, Messaggi, Piano, Rotta, RottaCard, toCall } from "./rotta";
 import { VideoNumeri } from "./video";
 import { AgentiClienti, BriefCard, Squadra } from "./agenti";
 import { Richieste, RichiesteCard } from "./richieste";
+import { Stato } from "./stato";
 import {
   ClientForm, CreditForm, EventForm, EVENT_KIND, GoalForm, InvoiceForm, RecurringForm, STAGES, TASK_KIND, TASK_STATUS, TaskForm, TxForm,
 } from "./forms";
@@ -77,6 +78,7 @@ function Shell({ admin }: { admin: boolean }) {
     case "squadra": screen = <Squadra />; break;
     case "agenti": screen = <AgentiClienti />; break;
     case "richieste": screen = <Richieste />; break;
+    case "stato": screen = <Stato />; break;
     case "altro":
       screen = p[1] === "obiettivi" ? <Goals /> : p[1] === "crediti" ? <Credits /> : p[1] === "fatture" ? <Invoices />
         : p[1] === "impostazioni" ? <Settings admin={admin} /> : <More admin={admin} />;
@@ -500,7 +502,7 @@ function Work() {
 // ───────── Altro ─────────
 function More({ admin }: { admin: boolean }) {
   const items = admin
-    ? [["../richieste", "Richieste dalla pagina"], ["../squadra", "Squadra di agenti"], ["../agenti", "Agenti dei clienti"], ["../rotta", "Rotta verso il traguardo"], ["../piano", "Piano settimana per settimana"], ["../messaggi", "Listino e messaggi pronti"], ["../video", "Numeri dei video"], ["obiettivi", "Obiettivi del mese"], ["crediti", "Crediti AI"], ["fatture", "Fatture per il commercialista"], ["impostazioni", "Impostazioni"]]
+    ? [["../stato", "Stato del sistema: cosa è acceso"], ["../richieste", "Richieste dalla pagina"], ["../squadra", "Squadra di agenti"], ["../agenti", "Agenti dei clienti"], ["../rotta", "Rotta verso il traguardo"], ["../piano", "Piano settimana per settimana"], ["../messaggi", "Listino e messaggi pronti"], ["../video", "Numeri dei video"], ["obiettivi", "Obiettivi del mese"], ["crediti", "Crediti AI"], ["fatture", "Fatture per il commercialista"], ["impostazioni", "Impostazioni"]]
     : [["impostazioni", "Impostazioni"]];
   return (
     <>

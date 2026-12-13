@@ -110,5 +110,11 @@ Database: le tabelle degli agenti sono in `supabase/agenti-2026-12-13.sql` (già
 - **Chiavi**: basta `SUPABASE_SERVICE_ROLE_KEY` su Vercel (qui la chiave di Claude non serve). Tabelle: `supabase/richieste-2026-12-13.sql`.
 - Il testo sull'uso dei dati è una base: fallo leggere a chi ti segue per la parte legale.
 
+## Quando il server è chiuso
+La pagina pubblica funziona anche senza server (chiavi non ancora messe su Vercel, oppure pagina spenta da REGIA): mostra le stesse risposte, chiede solo il nome e due righe, poi copia la richiesta e apre la chat di Instagram (`https://ig.me/m/<nome>`). In quel caso non salva e non manda niente: il messaggio lo invia la persona dalla sua chat. Quando il server risponde e la pagina è accesa, torna da sola al modulo completo con le richieste in REGIA.
+
+## Stato del sistema
+In REGIA, Altro → «Stato del sistema: cosa è acceso» (`src/regia/stato.tsx`): archivio, tabelle nuove, server del sito, pagina per i clienti, squadra di agenti, notifiche, calendario. Per ogni pezzo spento dice che cosa fare e se si fa dal telefono o dal computer. Legge soltanto.
+
 ## Grafica
 Lo stile è in `src/shared/ui.css`. **App (REGIA, RADAR, chat):** grafite oliva in quattro piani distinti da luminosità e fili sottili, venom pieno solo come luce (pulsante principale, spie), menta per parole e numeri, forme a quadrato arrotondato; Inter per testi e numeri, Instrument Serif per i titoli, JetBrains Mono maiuscolo per le etichette; la luce sotto il dito sulle schede è in `src/shared/fx.ts`. **Pagina pubblica:** l'idea è una carta della valle. Carta chiara e inchiostro, dietro le curve di livello che si muovono piano e si alzano sotto il dito (`src/landing/valle.ts`; se il telefono non le regge la pagina resta uguale senza curve, con «riduci movimento» stanno ferme). Il venom è l'evidenziatore: la passata sotto «ti serve?», la riga scelta, il pulsante. Serif per la voce, grottesco pesante per il fatto. Sezioni: testa chiara, risposte su scuro con i due nastri (cosa faccio, dove), modulo su carta con righe da riempire, piede con il nome grande. Lo studio da cui viene: i siti premiati su Awwwards nel 2025–26 (su tutti il sito dell'anno 2025), di cui è stata presa la meccanica, non la grafica.
