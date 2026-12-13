@@ -53,6 +53,7 @@ export function Squadra() {
         })}
       </div>
       <Domanda />
+      <div style={{ height: 76 }} />
     </>
   );
 }
@@ -98,7 +99,9 @@ function Domanda() {
   return (
     <div className="card mt">
       <div className="t-label">Fai una domanda</div>
-      <div className="mt"><Seg<Chi> value={chi} options={[["regista", "Regista"], ["venditore", "Venditore"], ["contabile", "Contabile"], ["analista", "Analista"]]} onChange={cambia} /></div>
+      <div className="chips mt">
+        {(["regista", "venditore", "contabile", "analista"] as Chi[]).map((k) => <button key={k} type="button" className={"chip" + (chi === k ? " on" : "")} onClick={() => cambia(k)}>{NOMI[k]}</button>)}
+      </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 10 }} aria-live="polite">
         {msgs.map((m, i) => (
           <div key={i} style={{ alignSelf: m.role === "user" ? "flex-end" : "flex-start", maxWidth: "88%", padding: "8px 12px", borderRadius: 14, whiteSpace: "pre-wrap", background: m.role === "user" ? "var(--venom)" : "var(--bg)", color: m.role === "user" ? "#101010" : "inherit", border: m.role === "user" ? "none" : "1px solid var(--line)" }}>{m.content}</div>
