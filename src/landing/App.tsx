@@ -166,7 +166,7 @@ export default function App() {
     <main className="lp4">
       {testa([diretto ? "Rispondo su Instagram" : "Richieste aperte", true], "Che cosa", "ti serve?", <>
         <p className="lp4-sub">{cfg.sottotitolo || SUB}</p>
-        <a className="lp4-go" href="#scegli"><span>Scegli qui sotto</span><i aria-hidden="true" /></a>
+        <a className="lp4-go" href="#scegli"><span>Dimmelo in due minuti</span><i aria-hidden="true" /></a>
       </>)}
 
       <section className="lp4-dark" id="scegli">
@@ -189,11 +189,11 @@ export default function App() {
       <section className="lp4-form" id="modulo" ref={modulo}>
           {nomiScelti.length > 0 && <p className="lp4-scelti">Hai scelto <b>{nomiScelti.join(", ")}</b>.</p>}
           <h2 className="lp-q">Raccontami in due righe</h2>
-          <p className="lp-hint">Che attività hai e che cosa vorresti ottenere. Se non lo sai ancora, va bene lo stesso.</p>
+          <p className="lp-hint">Che attività hai e che cosa vorresti ottenere: più clienti, farti conoscere, rispondere più in fretta. Anche due parole vanno bene.</p>
           <textarea className="input" rows={4} maxLength={1500} value={f.messaggio} onChange={set("messaggio")} aria-label="Raccontami in due righe" />
 
-          <h2 className="lp-q">{diretto ? "Chi sei?" : "Dove ti rispondo?"}</h2>
-          <p className="lp-hint">{diretto ? "Ti rispondo io, nella chat." : "Ti scrivo io, nessun altro."}</p>
+          <h2 className="lp-q">{diretto ? "Chi sei?" : "Come ti trovo?"}</h2>
+          <p className="lp-hint">{diretto ? "Ti rispondo io, nella chat." : "Il numero mi serve solo per chiamarti. Niente pubblicità e non lo do a nessuno."}</p>
           <label className="field"><span>Come ti chiami</span><input className="input" maxLength={80} autoComplete="name" value={f.nome} onChange={set("nome")} /></label>
           <label className="field"><span>La tua attività (se ne hai una)</span><input className="input" maxLength={100} autoComplete="organization" value={f.attivita} onChange={set("attivita")} /></label>
           {!diretto && <label className="field"><span>Il tuo numero (ti chiamo o ti scrivo su WhatsApp)</span><input className="input" maxLength={24} type="tel" inputMode="tel" autoComplete="tel" value={f.contatto} onChange={set("contatto")} /></label>}
@@ -228,7 +228,8 @@ export default function App() {
             <span>Ho letto come vengono usati i miei dati e voglio essere ricontattato.</span>
           </label>}
           {errore && <p className="lp-err" role="alert">{errore}</p>}
-          <button type="button" className="btn lp-send" disabled={stato === "invio"} onClick={invia}>{diretto ? "Copia e continua su Instagram" : stato === "invio" ? "Mando la richiesta…" : "Manda la richiesta"}</button>
+          <button type="button" className="btn lp-send" disabled={stato === "invio"} onClick={invia}>{diretto ? "Copia e continua su Instagram" : stato === "invio" ? "Mando la richiesta…" : "Chiedi la chiamata"}</button>
+          {!diretto && <p className="lp-note lp4-rass">Nessun impegno e nessun costo: prima ci parliamo, poi decidi tu.</p>}
           {diretto && <p className="lp-note">Qui non salvo niente: il messaggio lo mandi tu, dalla tua chat.</p>}
           {!diretto && <details>
             <summary>Come vengono usati i tuoi dati</summary>
