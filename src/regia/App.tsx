@@ -10,6 +10,7 @@ import { AgentiClienti, BriefCard, Squadra } from "./agenti";
 import { Richieste, RichiesteCard } from "./richieste";
 import { Stato } from "./stato";
 import { Corsi, daVedere } from "./corsi";
+import { Assistente } from "./assistente";
 import {
   ClientForm, CreditForm, EventForm, EVENT_KIND, GoalForm, InvoiceForm, RecurringForm, STAGES, TASK_KIND, TASK_STATUS, TaskForm, TxForm,
 } from "./forms";
@@ -84,7 +85,7 @@ function Shell({ admin }: { admin: boolean }) {
   const p = route.parts;
   const section = "/" + (p[0] ?? "");
   let screen;
-  if (!admin && !["/agenda", "/clienti", "/altro", "/richieste", "/corsi"].includes(section)) { go("/agenda"); return null; }
+  if (!admin && !["/agenda", "/clienti", "/altro", "/richieste", "/corsi", "/assistente"].includes(section)) { go("/agenda"); return null; }
   switch (p[0]) {
     case undefined: screen = <Home />; break;
     case "soldi": screen = <Money />; break;
@@ -100,6 +101,7 @@ function Shell({ admin }: { admin: boolean }) {
     case "richieste": screen = <Richieste admin={admin} />; break;
     case "stato": screen = <Stato />; break;
     case "corsi": screen = <Corsi admin={admin} />; break;
+    case "assistente": screen = <Assistente admin={admin} />; break;
     case "altro":
       screen = p[1] === "obiettivi" ? <Goals /> : p[1] === "crediti" ? <Credits /> : p[1] === "fatture" ? <Invoices />
         : p[1] === "impostazioni" ? <Settings admin={admin} /> : <More admin={admin} />;
@@ -534,8 +536,8 @@ function Work() {
 // ───────── Altro ─────────
 function More({ admin }: { admin: boolean }) {
   const items = admin
-    ? [["../stato", "Stato del sistema: cosa è acceso"], ["../richieste", "Richieste dalla pagina"], ["../corsi", "Corsi e aggiornamenti per chi collabora"], ["../squadra", "Squadra di agenti"], ["../agenti", "Agenti dei clienti"], ["../rotta", "Rotta verso il traguardo"], ["../piano", "Piano settimana per settimana"], ["../messaggi", "Listino e messaggi pronti"], ["../video", "Numeri dei video"], ["obiettivi", "Obiettivi del mese"], ["crediti", "Crediti AI"], ["fatture", "Fatture per il commercialista"], ["impostazioni", "Impostazioni"]]
-    : [["impostazioni", "Impostazioni"]];
+    ? [["../stato", "Stato del sistema: cosa è acceso"], ["../richieste", "Richieste dalla pagina"], ["../corsi", "Corsi e aggiornamenti per chi collabora"], ["../assistente", "Chiedi all'assistente"], ["../squadra", "Squadra di agenti"], ["../agenti", "Agenti dei clienti"], ["../rotta", "Rotta verso il traguardo"], ["../piano", "Piano settimana per settimana"], ["../messaggi", "Listino e messaggi pronti"], ["../video", "Numeri dei video"], ["obiettivi", "Obiettivi del mese"], ["crediti", "Crediti AI"], ["fatture", "Fatture per il commercialista"], ["impostazioni", "Impostazioni"]]
+    : [["../assistente", "Chiedi all'assistente"], ["impostazioni", "Impostazioni"]];
   return (
     <>
       <div className="top"><div className="brand">Altro</div></div>
