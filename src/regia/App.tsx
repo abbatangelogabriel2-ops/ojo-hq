@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { currentRole, db, DEMO, myName, supabase, type Row } from "../shared/db";
+import { currentRole, db, DEMO, forgetProfile, myName, rememberedProfile, supabase, type Row } from "../shared/db";
 import {
   DemoBanner, enablePush, eur, faceId, FaceIdGate, fmtDay, fmtTime, go, icons, Login, monthEnd, Sheet, shiftMonth, Tabs, thisMonth, toast, Toaster,
   today, useList, useRoute, useSession, ymd, handle, mailHref, telHref, waHref,
@@ -41,12 +41,16 @@ async function runRecurring() {
 export default function App() {
   const session = useSession();
   const [role, setRole] = useState<"admin" | "collab" | "in_attesa" | null>(DEMO ? "admin" : null);
+  useEffect(() => { if (session === "out") { setRole(null); forgetProfile(); } }, [session]);
   const [fermo, setFermo] = useState(false);
   useEffect(() => {
     if (session !== "in") return;
     let vivo = true; setFermo(false);
-    const t = setTimeout(() => vivo && setFermo(true), 8000);
-    currentRole().then((r) => { if (vivo) { clearTimeout(t); setRole(r ?? "in_attesa"); } }).catch(() => vivo && setFermo(true));
+    // Se questo telefono ricorda già il ruolo, l'app si apre subito; il controllo vero continua sotto.
+    const r0 = rememberedProfile().role;
+    if (r0 && !role) setRole(r0);
+    const t = setTimeout(() => vivo && !rememberedProfile().role && setFermo(true), 12000);
+    currentRole().then((r) => { if (vivo) { clearTimeout(t); setRole(r ?? "in_attesa"); } }).catch(() => { if (vivo && !r0) setFermo(true); });
     return () => { vivo = false; clearTimeout(t); };
   }, [session]);
   useEffect(() => { if (role === "admin") runRecurring().catch(() => {}); }, [role]);

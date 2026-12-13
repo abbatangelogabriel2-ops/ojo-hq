@@ -125,22 +125,47 @@ export const db = {
   resetDemo() { try { localStorage.removeItem(LS); } catch { /* */ } mem = null; emit(); },
 };
 
-// ───── Accesso ─────
+// L'id si legge dalla sessione salvata sul telefono (nessuna attesa di rete). Il ruolo e il nome si
+// ricordano sul telefono: l'app si apre subito e si aggiornano in sottofondo. Decide comunque l'archivio:
+// un ruolo ricordato male mostra al massimo un pulsante in più, mai dati che l'archivio non concede.
+type Role = "admin" | "collab" | "in_attesa";
+const MEMO = "regia-profilo:";
+const withTimeout = <T,>(p: PromiseLike<T>, ms: number) => Promise.race([Promise.resolve(p), new Promise<never>((_, r) => setTimeout(() => r(new Error("tempo scaduto")), ms))]);
+async function myId(): Promise<string> {
+  if (!supabase) return "";
+  const { data } = await withTimeout(supabase.auth.getSession(), 6000);
+  return data.session?.user?.id ?? "";
+}
+export function rememberedProfile(): { role?: Role; name?: string } {
+  try { const k = Object.keys(localStorage).find((x) => x.startsWith(MEMO)); return k ? JSON.parse(localStorage.getItem(k) || "{}") : {}; } catch { return {}; }
+}
+async function profile(): Promise<{ role: Role; name: string } | null> {
+  const id = await myId();
+  if (!id) return null;
+  let last: unknown;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const { data, error } = await withTimeout(supabase!.from("profiles").select("role, name").eq("id", id).maybeSingle(), 7000);
+      if (error) throw error;
+      const role: Role = data?.role === "admin" || data?.role === "collab" ? data.role : "in_attesa";
+      const out = { role, name: String(data?.name ?? "").trim().split(/\s+/)[0].slice(0, 30) };
+      try { for (const k of Object.keys(localStorage)) if (k.startsWith(MEMO)) localStorage.removeItem(k); localStorage.setItem(MEMO + id, JSON.stringify(out)); } catch { /* */ }
+      return out;
+    } catch (e) { last = e; await new Promise((r) => setTimeout(r, 600 * (i + 1))); }
+  }
+  throw last;
+}
+export function forgetProfile() { try { for (const k of Object.keys(localStorage)) if (k.startsWith(MEMO)) localStorage.removeItem(k); } catch { /* */ } }
 /** Il nome scritto nel proprio profilo (per il saluto). Vuoto se non c'è. */
 export async function myName(): Promise<string> {
   if (!supabase) return "";
-  try {
-    const { data: u } = await supabase.auth.getUser();
-    if (!u.user) return "";
-    const { data } = await supabase.from("profiles").select("name").eq("id", u.user.id).maybeSingle();
-    return String(data?.name ?? "").trim().split(/\s+/)[0].slice(0, 30);
-  } catch { return ""; }
+  const r = rememberedProfile().name;
+  try { return (await profile())?.name ?? ""; } catch { return r ?? ""; }
 }
-export async function currentRole(): Promise<"admin" | "collab" | "in_attesa" | null> {
+
+// ───── Accesso ─────
+export async function currentRole(): Promise<Role | null> {
   if (!supabase) return "admin";
-  const { data: u } = await supabase.auth.getUser();
-  if (!u.user) return null;
-  const { data } = await supabase.from("profiles").select("role").eq("id", u.user.id).maybeSingle();
-  const role = data?.role;
-  return role === "admin" || role === "collab" ? role : "in_attesa";
+  const p = await profile();
+  return p ? p.role : null;
 }
