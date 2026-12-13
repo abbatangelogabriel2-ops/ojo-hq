@@ -10,6 +10,8 @@ const FASCE: [string, string][] = [["mattina", "Mattina 9–12"], ["pranzo", "Pr
 const p2 = (n: number) => String(n).padStart(2, "0");
 const day = (plus: number) => { const d = new Date(); d.setDate(d.getDate() + plus); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
 const EMAIL = /^[^\s@<>()"',;]+@[^\s@<>()"',;]+\.[a-z]{2,}$/i;
+// La foto in testa alla pagina: si accende quando il file io.webp è in public/ (VITE_FOTO=1 nella build).
+const FOTO = import.meta.env.VITE_FOTO === "1";
 const BOZZA = "richiesta-bozza";
 const PASSI: [string, string][] = [["Scegli e scrivi", "Due minuti, senza impegno."], ["Ti rispondo io", "Di persona, al contatto che mi lasci."], ["Ci sentiamo, se vuoi", "L'orario vale quando te lo confermo."]];
 const SUB = "Video, spot e agenti AI per le attività della Valtellina. Dimmi che cosa ti serve: ti rispondo io.";
@@ -90,9 +92,10 @@ export default function App() {
   const ig = cfg && cfg !== "spenta" ? cfg.instagram : "gab.riel.it";
   // La testa: carta chiara, curve di livello, la domanda grande. Il venom è l'evidenziatore.
   const testa = (stato: [string, boolean], a: string, b: string | undefined, sotto: ReactNode) => (
-    <section className="lp4-hero">
+    <section className={"lp4-hero" + (FOTO ? " con-foto" : "")}>
       <Valle />
       <div className="lp4-pin" aria-hidden="true"><i /><span>Tirano</span></div>
+      {FOTO && <img className="lp4-me" src="./io.webp" alt="Gabriel" width={832} height={1248} decoding="async" />}
       <header className="lp4-top">
         <span className="lp4-mark" aria-label="Gabriel">G<i /></span>
         <a className="lp4-ig" href={"https://instagram.com/" + ig} rel="noopener noreferrer">@{ig}</a>
