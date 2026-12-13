@@ -1,7 +1,7 @@
 // Pagina pubblica da mettere in bio: una domanda («Che cosa ti serve?») e le risposte da toccare.
 // Manda la richiesta al server; in REGIA arriva come «nuova». Un appuntamento esiste solo dopo la conferma di Gabriel.
-import { useEffect, useRef, useState } from "react";
-import { rays } from "./rays";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { valle } from "./valle";
 
 type Prodotto = { id: string; nome: string; descr: string };
 type Cfg = { attiva: boolean; sottotitolo: string; prodotti: Prodotto[]; chiamate: boolean; instagram: string; titolare: string; email: string };
@@ -12,12 +12,17 @@ const day = (plus: number) => { const d = new Date(); d.setDate(d.getDate() + pl
 const EMAIL = /^[^\s@<>()"',;]+@[^\s@<>()"',;]+\.[a-z]{2,}$/i;
 const SUB = "Video, spot e agenti AI per le attività della Valtellina. Dimmi che cosa ti serve: ti rispondo io.";
 
-// Sta sempre al primo posto nella pagina: così resta acceso mentre il resto cambia.
-function Rays() {
+// Le curve di livello dietro a una sezione (chiara o scura).
+function Valle({ dark = false }: { dark?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => (ref.current ? rays(ref.current) : undefined), []);
-  return <div className="lp3-rays" ref={ref} aria-hidden="true"><canvas /></div>;
+  useEffect(() => (ref.current ? valle(ref.current, dark) : undefined), [dark]);
+  return <div className="lp4-valle" ref={ref} aria-hidden="true"><canvas /></div>;
 }
+const COSE = ["Video per i social", "Spot", "Agenti AI", "Caroselli", "Videoclip"];
+const PAESI = ["Tirano", "Sondrio", "Bormio", "Morbegno", "Livigno", "Chiavenna", "Teglio"];
+const Nastro = ({ voci, cls }: { voci: string[]; cls: string }) => (
+  <div className={"lp4-mq " + cls}><div>{[0, 1].map((k) => <span key={k}>{voci.map((v) => <i key={v}>{v}</i>)}</span>)}</div></div>
+);
 
 export default function App() {
   const [cfg, setCfg] = useState<Cfg | null | "spenta">(null);
@@ -55,50 +60,71 @@ export default function App() {
   };
 
   const ig = cfg && cfg !== "spenta" ? cfg.instagram : "gab.riel.it";
-  // La testa della pagina: marchio, spia di stato, domanda grande. Dietro, il fascio di luce.
-  const testa = (stato: [string, boolean], a: string, b?: string) => (
-    <>
-      <header className="lp3-top"><span className="brand">Gabriel<i>.</i></span><a href={"https://instagram.com/" + ig} rel="noopener noreferrer">@{ig}</a></header>
-      <p className="lp3-chip"><i className={"dot" + (stato[1] ? " on" : "")} aria-hidden="true" />{stato[0]}</p>
-      <h1 className="lp3-h">{b ? <>{a} <em>{b}</em></> : <em>{a}</em>}</h1>
-    </>
+  // La testa: carta chiara, curve di livello, la domanda grande. Il venom è l'evidenziatore.
+  const testa = (stato: [string, boolean], a: string, b: string | undefined, sotto: ReactNode) => (
+    <section className="lp4-hero">
+      <Valle />
+      <header className="lp4-top">
+        <span className="lp4-mark" aria-label="Gabriel">G<i /></span>
+        <a className="lp4-ig" href={"https://instagram.com/" + ig} rel="noopener noreferrer">@{ig}</a>
+      </header>
+      <div className="lp4-leg"><span>46°13′N 10°10′E</span><span><i className={"dot" + (stato[1] ? " on" : "")} aria-hidden="true" />{stato[0]}</span></div>
+      <div className="lp4-body">
+        <h1 className="lp4-h">{b ? <><span className="s">{a}</span> <span className="g"><mark>{b}</mark></span></> : <span className="g"><mark>{a}</mark></span>}</h1>
+        {sotto}
+      </div>
+    </section>
   );
-  if (cfg === null) return <main className="lp3"><Rays />{testa(["Un momento", false], "Che cosa", "ti serve?")}</main>;
+  const piede = (
+    <footer className="lp4-foot">
+      <div className="lp4-word" aria-hidden="true"><span>Gab</span><b>riel</b></div>
+      <p>Video, spot e agenti AI. Tirano, Valtellina. <a href={"https://instagram.com/" + ig} rel="noopener noreferrer">@{ig}</a></p>
+    </footer>
+  );
+  if (cfg === null) return <main className="lp4">{testa(["Un momento", false], "Che cosa", "ti serve?", null)}</main>;
   if (cfg === "spenta") return (
-    <main className="lp3">
-      <Rays />
-      {testa(["Il modulo apre a breve", false], "Che cosa", "ti serve?")}
-      <p className="lp3-sub">{SUB}</p>
-      <a className="btn primary lp-send" href={"https://instagram.com/" + ig} rel="noopener noreferrer">Scrivimi su Instagram</a>
-      <p className="lp-note">Il modulo delle richieste apre a breve. Intanto su Instagram ti rispondo io.</p>
+    <main className="lp4">
+      {testa(["Il modulo apre a breve", false], "Che cosa", "ti serve?", <>
+        <p className="lp4-sub">{SUB}</p>
+        <a className="btn lp-send" href={"https://instagram.com/" + ig} rel="noopener noreferrer">Scrivimi su Instagram</a>
+        <p className="lp-note">Il modulo delle richieste apre a breve. Intanto su Instagram ti rispondo io.</p>
+      </>)}
+      {piede}
     </main>
   );
   if (stato === "ok") return (
-    <main className="lp3">
-      <Rays />
-      {testa(["Richiesta arrivata", true], "Ricevuto.")}
-      <p className="lp3-sub">Grazie {f.nome.trim().split(/\s+/)[0]}. Leggo io la tua richiesta e ti rispondo di persona al contatto che mi hai lasciato.</p>
-      {chiamata && <p className="lp3-sub">L'orario della chiamata vale quando te lo confermo io.</p>}
-      <a className="btn lp-send" href={"https://instagram.com/" + ig} rel="noopener noreferrer">Intanto guarda i miei lavori</a>
+    <main className="lp4">
+      {testa(["Richiesta arrivata", true], "Ricevuto.", undefined, <>
+        <p className="lp4-sub">Grazie {f.nome.trim().split(/\s+/)[0]}. Leggo io la tua richiesta e ti rispondo di persona al contatto che mi hai lasciato.</p>
+        {chiamata && <p className="lp4-sub">L'orario della chiamata vale quando te lo confermo io.</p>}
+        <a className="btn lp-send" href={"https://instagram.com/" + ig} rel="noopener noreferrer">Intanto guarda i miei lavori</a>
+      </>)}
+      {piede}
     </main>
   );
   return (
-    <main className="lp3">
-      <Rays />
-      {testa(["Richieste aperte", true], "Che cosa", "ti serve?")}
-      <p className="lp3-sub">{cfg.sottotitolo || SUB}</p>
+    <main className="lp4">
+      {testa(["Richieste aperte", true], "Che cosa", "ti serve?", <>
+        <p className="lp4-sub">{cfg.sottotitolo || SUB}</p>
+        <a className="lp4-go" href="#scegli"><span>Scegli qui sotto</span><i aria-hidden="true" /></a>
+      </>)}
 
-      <div className="lp-opts">
-        {cfg.prodotti.map((p) => (
-          <button key={p.id} type="button" className="lp-opt" aria-pressed={scelti.includes(p.id)} onClick={() => tocca(p.id)}>
-            <i className="lp-box" aria-hidden="true" />
-            <div><b>{p.nome}</b>{p.descr && <span>{p.descr}</span>}</div>
-          </button>
-        ))}
-      </div>
-      <p className="lp-note">Vuoi vedere come risponde un agente? <a href="./demo/">Prova la demo</a>.</p>
+      <section className="lp4-dark" id="scegli">
+        <Valle dark />
+        <h2 className="lp4-k">Tocca quello che ti serve. Anche più di una.</h2>
+        <div className="lp-opts">
+          {cfg.prodotti.map((p) => (
+            <button key={p.id} type="button" className="lp-opt" aria-pressed={scelti.includes(p.id)} onClick={() => tocca(p.id)}>
+              <i className="lp-box" aria-hidden="true" />
+              <div><b>{p.nome}</b>{p.descr && <span>{p.descr}</span>}</div>
+            </button>
+          ))}
+        </div>
+        <p className="lp-note">Vuoi vedere come risponde un agente? <a href="./demo/">Prova la demo</a>.</p>
+        <div className="lp4-band" aria-hidden="true"><Nastro voci={COSE} cls="s" /><Nastro voci={PAESI} cls="g" /></div>
+      </section>
 
-      <section className="lp3-sheet">
+      <section className="lp4-form">
           <h2 className="lp-q">Raccontami in due righe</h2>
           <p className="lp-hint">Che attività hai e che cosa vorresti ottenere. Se non lo sai ancora, va bene lo stesso.</p>
           <textarea className="input" rows={4} maxLength={1500} value={f.messaggio} onChange={set("messaggio")} aria-label="Raccontami in due righe" />
@@ -143,12 +169,13 @@ export default function App() {
             <span>Ho letto come vengono usati i miei dati e voglio essere ricontattato.</span>
           </label>
           {errore && <p className="lp-err" role="alert">{errore}</p>}
-          <button type="button" className="btn primary lp-send" disabled={stato === "invio"} onClick={invia}>{stato === "invio" ? "Mando la richiesta…" : "Manda la richiesta"}</button>
+          <button type="button" className="btn lp-send" disabled={stato === "invio"} onClick={invia}>{stato === "invio" ? "Mando la richiesta…" : "Manda la richiesta"}</button>
           <details>
             <summary>Come vengono usati i tuoi dati</summary>
             <p>Li riceve {cfg.titolare}, che li usa solo per rispondere alla tua richiesta e, se lo chiedi, per fissare una chiamata. Non li passa ad altri, salvo i servizi tecnici che ospitano il sito e il suo archivio. Li tiene per dodici mesi dall'ultimo contatto, poi li cancella. Puoi chiedere in ogni momento di vederli, correggerli o farli cancellare scrivendo a <a href={"mailto:" + cfg.email}>{cfg.email}</a>.</p>
           </details>
       </section>
+      {piede}
     </main>
   );
 }
