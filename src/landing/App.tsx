@@ -98,7 +98,7 @@ export default function App() {
       </div>
       <p className="lp-note">Vuoi vedere come risponde un agente? <a href="./demo/">Prova la demo</a>.</p>
 
-      <section>
+      <section className="lp3-sheet">
           <h2 className="lp-q">Raccontami in due righe</h2>
           <p className="lp-hint">Che attività hai e che cosa vorresti ottenere. Se non lo sai ancora, va bene lo stesso.</p>
           <textarea className="input" rows={4} maxLength={1500} value={f.messaggio} onChange={set("messaggio")} aria-label="Raccontami in due righe" />

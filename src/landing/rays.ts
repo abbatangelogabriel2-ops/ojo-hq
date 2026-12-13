@@ -9,10 +9,16 @@ void main(){
   float a = atan(d.x, d.y), L = length(d) / r.y;
   float k = .5 * (.5 + .5 * sin(a * 9. + t * .16 + .6)) + .32 * (.5 + .5 * sin(a * 23. - t * .23)) + .18 * (.5 + .5 * sin(a * 47. + t * .31 + 2.));
   k = pow(k, 1.7);
-  float cone = smoothstep(1.05, .05, abs(a + .3));
-  float v = (k * .95 * exp(-L * 1.9) + .42 * exp(-L * 3.4)) * cone;
-  v = clamp(v + (h(p + t) - .5) * .03, 0., 1.);
-  vec3 c = mix(vec3(.224, 1., .078), vec3(.78, 1., .7), v * .7);
+  float cone = smoothstep(.95, .05, abs(a + .3));
+  float v = (k * .62 * exp(-L * 2.) + .3 * exp(-L * 3.6)) * cone;
+  // La polvere nel fascio, come davanti a un proiettore: pochi granelli che salgono piano e si accendono a turno.
+  vec2 q = p / r.y * 30.; q.y += t * .22; q.x += sin(t * .17 + q.y * .6) * .35;
+  vec2 id = floor(q), f = fract(q) - .5;
+  float s = h(id);
+  float dust = step(.8, s) * smoothstep(.13, 0., length(f + (vec2(h(id + 3.1), h(id + 7.7)) - .5) * .6)) * (.5 + .5 * sin(t * (.6 + s * 1.6) + s * 40.));
+  v += dust * cone * exp(-L * 1.5) * .75;
+  v = clamp(v + (h(p + t) - .5) * .025, 0., 1.);
+  vec3 c = mix(vec3(.224, 1., .078), vec3(.8, 1., .74), clamp(v * .8 + dust, 0., 1.));
   gl_FragColor = vec4(c * v, v);
 }`;
 const VERT = "attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }";

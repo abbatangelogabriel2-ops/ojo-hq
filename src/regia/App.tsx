@@ -200,7 +200,7 @@ function Home() {
       <RichiesteCard />
       <button className="card hl" style={{ width: "100%", textAlign: "left", cursor: "pointer" }} onClick={() => go("/soldi")}>
         <div className="t-label">Netto di {new Date().toLocaleDateString("it-IT", { month: "long" })}</div>
-        <div className="t-hero" style={{ margin: "8px 0", color: m.net >= 0 ? "var(--venom)" : "var(--red)" }}>{eur(m.net)}</div>
+        <div className="t-hero" style={{ margin: "8px 0", color: m.net >= 0 ? "var(--venom-soft)" : "var(--red)" }}>{eur(m.net)}</div>
         <div className="small mute">Entrate {eur(m.inc)} · Spese {eur(m.out)}</div>
       </button>
       <RottaCard />
@@ -283,7 +283,7 @@ function Money() {
       </div>
       <div className="card">
         <div className="t-label">Netto</div>
-        <div className="t-hero" style={{ margin: "6px 0 12px", color: m.net >= 0 ? "var(--venom)" : "var(--red)" }}>{eur(m.net)}</div>
+        <div className="t-hero" style={{ margin: "6px 0 12px", color: m.net >= 0 ? "var(--venom-soft)" : "var(--red)" }}>{eur(m.net)}</div>
         <div className="grid2">
           <div className="stat"><span className="t-label">Entrate</span><b>{eur(m.inc)}</b></div>
           <div className="stat"><span className="t-label">Spese</span><b>{eur(m.out)}</b></div>
