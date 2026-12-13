@@ -9,6 +9,9 @@ const letti = (): string[] => { try { return JSON.parse(localStorage.getItem(VIS
 // Si aprono solo collegamenti https: niente altro tipo di indirizzo arriva al pulsante.
 // Anteprima: solo per i video di YouTube, presa dal loro identificativo (11 caratteri).
 const ytId = (u: unknown) => (String(u ?? "").match(/^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/watch\?(?:.*&)?v=|youtu\.be\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{11})(?:[&?#].*)?$/)?.[1] ?? "");
+// Video nostri, caricati su questo stesso sito: si guardano dentro REGIA.
+const nostro = (u: unknown) => { try { const x = new URL(String(u ?? "")); return x.host === location.host && /^\/corsi\/[\w-]+\.mp4$/.test(x.pathname) ? x.pathname : ""; } catch { return ""; } };
+const copertina = (u: unknown) => (ytId(u) ? `https://i.ytimg.com/vi/${ytId(u)}/mqdefault.jpg` : nostro(u) ? nostro(u).replace(/\.mp4$/, ".jpg") : "");
 const oggi = () => new Date().toLocaleDateString("en-CA");
 const sicuro = (u: unknown) => (/^https:\/\/[^\s<>"']+$/i.test(String(u ?? "")) ? String(u) : "");
 
@@ -35,7 +38,7 @@ export function Corsi({ admin }: { admin: boolean }) {
           <div className="rows">
             {lista.filter((r) => String(r.area || "Altro") === a).map((r) => (
               <button key={r.id} className="row" style={{ alignItems: "flex-start", gap: 12 }} onClick={() => setOpen(r)}>
-                {ytId(r.url) && <img src={`https://i.ytimg.com/vi/${ytId(r.url)}/mqdefault.jpg`} alt="" loading="lazy" width={112} height={63} style={{ borderRadius: 8, objectFit: "cover", flex: "none", background: "var(--s2)" }} />}
+                {copertina(r.url) && <img src={copertina(r.url)} alt="" loading="lazy" width={112} height={63} style={{ borderRadius: 8, objectFit: "cover", flex: "none", background: "var(--s2)" }} />}
                 <div className="grow" style={{ minWidth: 0 }}>
                   <div className="title" style={{ whiteSpace: "normal", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{r.title}</div>
                   <div className="sub" style={{ whiteSpace: "normal" }}>
@@ -55,14 +58,16 @@ export function Corsi({ admin }: { admin: boolean }) {
       <div style={{ height: 76 }} />
       {open && (
         <Sheet title={open.title} onClose={() => setOpen(null)}>
-          <p className="small mute" style={{ marginTop: -8 }}>{TIPI[open.kind] ?? "Video"}{open.minutes ? `, ${open.minutes} minuti` : ""}{open.lang === "en" ? ". In inglese: su YouTube puoi accendere i sottotitoli tradotti in italiano." : "."}</p>
+          <p className="small mute" style={{ marginTop: -8 }}>{TIPI[open.kind] ?? "Video"}{open.minutes ? `, ${open.minutes} ${open.minutes === 1 ? "minuto" : "minuti"}` : ""}{open.lang === "en" ? ". In inglese: su YouTube puoi accendere i sottotitoli tradotti in italiano." : "."}</p>
+          {nostro(open.url) && <video src={nostro(open.url)} poster={copertina(open.url)} controls playsInline preload="metadata" style={{ width: "62%", margin: "0 auto 6px", display: "block", aspectRatio: "9 / 16", borderRadius: 16, background: "#000" }} onEnded={() => !visti.includes(open.id!) && segna(open.id!)} />}
           {ytId(open.url) && <a href={sicuro(open.url)} target="_blank" rel="noopener noreferrer" style={{ display: "block", position: "relative" }}><img src={`https://i.ytimg.com/vi/${ytId(open.url)}/hqdefault.jpg`} alt="" style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 14, display: "block" }} /><span aria-hidden="true" style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", fontSize: 44, color: "#fff", textShadow: "0 2px 12px rgba(0,0,0,.6)" }}>▶</span></a>}
           {open.body && <div className="card"><div className="prose small" style={{ whiteSpace: "pre-wrap" }}>{open.body}</div></div>}
-          {sicuro(open.url) && <a className="btn primary block mt" href={sicuro(open.url)} target="_blank" rel="noopener noreferrer">{ytId(open.url) ? "Guarda su YouTube" : "Apri"}</a>}
+          {sicuro(open.url) && !nostro(open.url) && <a className="btn primary block mt" href={sicuro(open.url)} target="_blank" rel="noopener noreferrer">{ytId(open.url) ? "Guarda su YouTube" : "Apri"}</a>}
           <button className="btn block mt" onClick={() => segna(open.id!)}>{visti.includes(open.id!) ? "Segna come da vedere" : "Segna come visto"}</button>
           {admin && <button className="btn block mt" style={{ color: "var(--red)" }} onClick={async () => { try { await db.remove("courses", open.id!); setOpen(null); reload?.(); toast("Tolto"); } catch { toast("Non riesco a toglierlo"); } }}>Elimina</button>}
         </Sheet>
       )}
+      {admin && <Avvisa />}
       {admin && nuovo && <Nuovo n={lista.length} onClose={() => { setNuovo(false); reload?.(); }} />}
     </>
   );
@@ -92,5 +97,27 @@ function Nuovo({ n, onClose }: { n: number; onClose: () => void }) {
       <Field label="Da quando lo vedono i collaboratori (vuoto = subito)"><input className="input" type="date" value={v.publish_at} onChange={set("publish_at")} /></Field>
       <button className="btn primary block" onClick={salva}>Salva</button>
     </Sheet>
+  );
+}
+
+/** L'admin manda una notifica ai collaboratori: «ci sono corsi da vedere». */
+function Avvisa() {
+  const [stato, setStato] = useState("");
+  const manda = async () => {
+    setStato("Invio…");
+    try {
+      const { supabase } = await import("../shared/db");
+      const { data } = await supabase!.auth.getSession();
+      const r = await fetch("/api/avvisa", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + (data.session?.access_token ?? "") }, body: JSON.stringify({ titolo: "Nuovi corsi in REGIA", testo: "Ci sono video da guardare: parti dal primo, «Come lavoriamo»." }) });
+      const j = await r.json().catch(() => ({}));
+      setStato(!r.ok ? "Non riesco a mandarla adesso." : !j.chiavi ? "Le notifiche non sono ancora accese: mancano le chiavi su Vercel." : j.inviate ? `Mandata a ${j.inviate} ${j.inviate === 1 ? "telefono" : "telefoni"}.` : "Nessun collaboratore ha ancora attivato le notifiche sul telefono.");
+    } catch { setStato("Non riesco a mandarla adesso."); }
+  };
+  return (
+    <div className="card mt">
+      <div className="small">Avvisa i collaboratori che ci sono corsi da vedere.</div>
+      <button className="btn sm mt" onClick={manda}>Manda la notifica</button>
+      {stato && <div className="small mute" style={{ marginTop: 8 }}>{stato}</div>}
+    </div>
   );
 }
