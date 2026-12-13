@@ -34,13 +34,17 @@ export function Corsi({ admin }: { admin: boolean }) {
           <div className="t-label" style={{ margin: "18px 4px 8px" }}>{a}</div>
           <div className="rows">
             {lista.filter((r) => String(r.area || "Altro") === a).map((r) => (
-              <button key={r.id} className="row" onClick={() => setOpen(r)}>
-                {ytId(r.url) && <img src={`https://i.ytimg.com/vi/${ytId(r.url)}/mqdefault.jpg`} alt="" loading="lazy" width={96} height={54} style={{ borderRadius: 8, objectFit: "cover", flex: "none" }} />}
-                <div className="grow">
-                  <div className="title">{r.title}</div>
-                  <div className="sub">{TIPI[r.kind] ?? "Video"}{r.minutes ? `, ${r.minutes} min` : ""}{r.lang === "en" ? ", in inglese" : ""}{admin && r.publish_at && String(r.publish_at) > oggi() ? `, esce il ${new Date(r.publish_at + "T12:00:00").toLocaleDateString("it-IT", { day: "numeric", month: "long" })}` : ""}</div>
+              <button key={r.id} className="row" style={{ alignItems: "flex-start", gap: 12 }} onClick={() => setOpen(r)}>
+                {ytId(r.url) && <img src={`https://i.ytimg.com/vi/${ytId(r.url)}/mqdefault.jpg`} alt="" loading="lazy" width={112} height={63} style={{ borderRadius: 8, objectFit: "cover", flex: "none", background: "var(--s2)" }} />}
+                <div className="grow" style={{ minWidth: 0 }}>
+                  <div className="title" style={{ whiteSpace: "normal", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{r.title}</div>
+                  <div className="sub" style={{ whiteSpace: "normal" }}>
+                    {TIPI[r.kind] ?? "Video"}{r.minutes ? `, ${r.minutes} min` : ""}{r.lang === "en" ? ", in inglese" : ""}
+                    {admin && r.publish_at && String(r.publish_at) > oggi() ? `. Esce il ${new Date(r.publish_at + "T12:00:00").toLocaleDateString("it-IT", { day: "numeric", month: "long" })}` : ""}
+                    {visti.includes(r.id!) && <span style={{ color: "var(--venom-soft)" }}> · Visto</span>}
+                  </div>
                 </div>
-                <span className={"pill " + (visti.includes(r.id!) ? "v" : "")}>{visti.includes(r.id!) ? "Visto" : "Da vedere"}</span>
+                <span className="mute" style={{ alignSelf: "center" }}>›</span>
               </button>
             ))}
           </div>
