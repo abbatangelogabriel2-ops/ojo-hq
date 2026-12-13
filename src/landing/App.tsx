@@ -43,6 +43,9 @@ export default function App() {
   const [copiato, setCopiato] = useState(false);
   const [scelti, setScelti] = useState<string[]>([]);
   const [f, setF] = useState({ messaggio: "", nome: "", attivita: "", contatto: "", sito: "" });
+  const contattoT = f.contatto.trim(), cifreT = contattoT.replace(/\D/g, "");
+  const eTel = cifreT.length >= 7 && cifreT.length <= 15 && /^[+\d\s().-]+$/.test(contattoT);
+  const eIg = !eTel && /^@?[A-Za-z0-9._]{4,30}$/.test(contattoT) && /[A-Za-z_]/.test(contattoT);
   const [chiamata] = useState(true);
   const [budget, setBudget] = useState("");
   const [fasce, setFasce] = useState<Fascia[]>([{ giorno: day(1), fascia: "pomeriggio" }]);
@@ -98,15 +101,14 @@ export default function App() {
       setErrore(""); setTesto(t); setCopiato(await copia(t)); setStato("copiato"); window.scrollTo(0, 0);
       return;
     }
-    const contatto = f.contatto.trim(), cifre = contatto.replace(/\D/g, "");
     if (!scelti.length && f.messaggio.trim().length < 10) return setErrore("Scegli che cosa ti serve o raccontalo in due righe.");
     if (f.nome.trim().length < 2) return setErrore("Scrivi come ti chiami.");
-    if (!(cifre.length >= 7 && cifre.length <= 15)) return setErrore("Scrivi il numero a cui posso chiamarti.");
+    if (!eTel && !eIg) return setErrore("Scrivi il tuo numero di telefono o il tuo nome Instagram.");
     if (!consenso) return setErrore("Metti la spunta qui sopra: mi serve per poterti rispondere.");
     setErrore(""); setStato("invio");
     try {
       const r = await fetch("/api/richiesta", { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...f, messaggio: ((budget ? "Budget indicativo: " + budget + ".\n" : "") + f.messaggio).slice(0, 1500), prodotti: scelti, chiamata, fasce: chiamata ? fasce : [], consenso: true, ms: Date.now() - t0.current }) });
+        body: JSON.stringify({ ...f, messaggio: ((budget ? "Budget indicativo: " + budget + ".\n" : "") + f.messaggio).slice(0, 1500), prodotti: scelti, chiamata: chiamata && !eIg, fasce: chiamata && !eIg ? fasce : [], consenso: true, ms: Date.now() - t0.current }) });
       const j = await r.json().catch(() => ({}));
       if (r.ok && j.ok) { setStato("ok"); window.scrollTo(0, 0); return; }
       setErrore(typeof j.errore === "string" && r.status < 500 ? j.errore : "Non sono riuscito a mandare la richiesta. Riprova tra poco.");
@@ -154,8 +156,8 @@ export default function App() {
   if (stato === "ok") return (
     <main className="lp4">
       {testa(["Richiesta arrivata", true], "Ricevuto.", undefined, <>
-        <p className="lp4-sub">Grazie {f.nome.trim().split(/\s+/)[0]}. Leggo io la tua richiesta e ti scrivo su WhatsApp per confermare la chiamata.</p>
-        {chiamata && <p className="lp4-sub">L'orario della chiamata vale quando te lo confermo io.</p>}
+        <p className="lp4-sub">Grazie {f.nome.trim().split(/\s+/)[0]}. Leggo io la tua richiesta e {eIg ? "ti scrivo su Instagram." : "ti scrivo su WhatsApp per confermare la chiamata."}</p>
+        {chiamata && !eIg && <p className="lp4-sub">L'orario della chiamata vale quando te lo confermo io.</p>}
         <a className="btn lp-send" href={"https://instagram.com/" + ig} rel="noopener noreferrer">Intanto guarda i miei lavori</a>
       </>)}
       {piede}
@@ -196,11 +198,11 @@ export default function App() {
           <p className="lp-hint">{diretto ? "Ti rispondo io, nella chat." : "Il numero mi serve solo per chiamarti. Niente pubblicità e non lo do a nessuno."}</p>
           <label className="field"><span>Come ti chiami</span><input className="input" maxLength={80} autoComplete="name" value={f.nome} onChange={set("nome")} /></label>
           <label className="field"><span>La tua attività (se ne hai una)</span><input className="input" maxLength={100} autoComplete="organization" value={f.attivita} onChange={set("attivita")} /></label>
-          {!diretto && <label className="field"><span>Il tuo numero (ti chiamo o ti scrivo su WhatsApp)</span><input className="input" maxLength={24} type="tel" inputMode="tel" autoComplete="tel" value={f.contatto} onChange={set("contatto")} /></label>}
+          {!diretto && <label className="field"><span>Il tuo numero, oppure il tuo nome Instagram</span><input className="input" maxLength={40} type="text" autoComplete="tel" autoCapitalize="none" value={f.contatto} onChange={set("contatto")} /></label>}
           {!diretto && <label className="field"><span>Budget indicativo (se ce l'hai già in mente)</span><select className="input" value={budget} onChange={(e) => setBudget(e.target.value)}>{BUDGET.map((b) => <option key={b} value={b}>{b || "Ne parliamo in chiamata"}</option>)}</select></label>}
           <div className="lp-trap" aria-hidden="true"><label>Sito<input tabIndex={-1} autoComplete="off" value={f.sito} onChange={set("sito")} /></label></div>
 
-          {cfg.chiamate && !diretto && (
+          {cfg.chiamate && !diretto && !eIg && (
             <>
               <h2 className="lp-q">Quando posso chiamarti?</h2>
               <p className="lp-hint">Prima una chiamata breve per capire il progetto, poi ci vediamo dal vivo. L'orario vale quando te lo confermo io.</p>

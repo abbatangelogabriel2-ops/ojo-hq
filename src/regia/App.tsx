@@ -64,7 +64,7 @@ function Shell({ admin }: { admin: boolean }) {
   const p = route.parts;
   const section = "/" + (p[0] ?? "");
   let screen;
-  if (!admin && !["/agenda", "/clienti", "/altro"].includes(section)) { go("/agenda"); return null; }
+  if (!admin && !["/agenda", "/clienti", "/altro", "/richieste"].includes(section)) { go("/agenda"); return null; }
   switch (p[0]) {
     case undefined: screen = <Home />; break;
     case "soldi": screen = <Money />; break;
@@ -77,7 +77,7 @@ function Shell({ admin }: { admin: boolean }) {
     case "video": screen = <VideoNumeri />; break;
     case "squadra": screen = <Squadra />; break;
     case "agenti": screen = <AgentiClienti />; break;
-    case "richieste": screen = <Richieste />; break;
+    case "richieste": screen = <Richieste admin={admin} />; break;
     case "stato": screen = <Stato />; break;
     case "altro":
       screen = p[1] === "obiettivi" ? <Goals /> : p[1] === "crediti" ? <Credits /> : p[1] === "fatture" ? <Invoices />
@@ -503,7 +503,7 @@ function Work() {
 function More({ admin }: { admin: boolean }) {
   const items = admin
     ? [["../stato", "Stato del sistema: cosa è acceso"], ["../richieste", "Richieste dalla pagina"], ["../squadra", "Squadra di agenti"], ["../agenti", "Agenti dei clienti"], ["../rotta", "Rotta verso il traguardo"], ["../piano", "Piano settimana per settimana"], ["../messaggi", "Listino e messaggi pronti"], ["../video", "Numeri dei video"], ["obiettivi", "Obiettivi del mese"], ["crediti", "Crediti AI"], ["fatture", "Fatture per il commercialista"], ["impostazioni", "Impostazioni"]]
-    : [["impostazioni", "Impostazioni"]];
+    : [["../richieste", "Richieste dalla pagina"], ["impostazioni", "Impostazioni"]];
   return (
     <>
       <div className="top"><div className="brand">Altro</div></div>
@@ -579,6 +579,31 @@ function Invoices() {
   );
 }
 
+/** Chi può entrare come collaboratore: vede agenda, clienti e richieste, mai i soldi. */
+function Inviti() {
+  const [list, setList] = useState<string[]>([]);
+  const [mail, setMail] = useState("");
+  const load = () => { supabase?.from("invites").select("email").order("created_at").then(({ data }) => setList((data ?? []).map((x: any) => x.email))); };
+  useEffect(load, []);
+  if (!supabase) return null;
+  const add = async () => {
+    const e = mail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(e)) return toast("Scrivi un'email valida");
+    const { error } = await supabase!.from("invites").upsert({ email: e });
+    if (error) return toast("Non riesco a salvare l'invito");
+    setMail(""); load(); toast("Invito salvato");
+  };
+  const del = async (e: string) => { const { error } = await supabase!.from("invites").delete().eq("email", e); if (error) return toast("Non riesco a togliere l'invito"); load(); };
+  return (
+    <div className="card mt">
+      <div className="t-label">Collaboratori</div>
+      <p className="small mute" style={{ marginTop: 6 }}>Chi inviti vede agenda, clienti e richieste. Soldi, lavori e agenti restano solo tuoi. Dopo l'invito va creato il suo account in Supabase.</p>
+      {list.map((e) => <div key={e} className="flex" style={{ marginTop: 8, alignItems: "center" }}><span className="grow small">{e}</span><button className="btn sm" onClick={() => del(e)}>Togli</button></div>)}
+      <div className="flex mt"><input className="input grow" type="email" placeholder="email@esempio.it" value={mail} onChange={(e) => setMail(e.target.value)} /><button className="btn sm" onClick={add}>Invita</button></div>
+    </div>
+  );
+}
+
 function Settings({ admin }: { admin: boolean }) {
   const [fid, setFid] = useState(faceId.enabled());
   const [can, setCan] = useState(false);
@@ -606,6 +631,7 @@ function Settings({ admin }: { admin: boolean }) {
           ? <button className="row" onClick={() => { db.resetDemo(); toast("Anteprima azzerata"); }}><span className="grow title">Rimetti i dati di esempio</span></button>
           : <button className="row" onClick={() => supabase!.auth.signOut()}><span className="grow title red">Esci</span></button>}
       </div>
+      {admin && !DEMO && <Inviti />}
       {pwOpen && (
         <Sheet title="Password" onClose={() => setPwOpen(false)}>
           <form onSubmit={async (e) => {

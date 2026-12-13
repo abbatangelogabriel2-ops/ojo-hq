@@ -19,7 +19,10 @@ const giorno = (ymd: string) => new Date(ymd + "T12:00:00").toLocaleDateString("
 const quando = (iso: string) => new Date(iso).toLocaleString("it-IT", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const isMail = (c: unknown) => String(c ?? "").includes("@");
 /** Link per scrivere alla persona con il testo già pronto: WhatsApp se ha lasciato un numero, email altrimenti. */
+const isIg = (c: string) => String(c ?? "").startsWith("@");
+const via = (c: string) => (isMail(c) ? "per email" : isIg(c) ? "su Instagram" : "su WhatsApp");
 function scrivi(contact: string, text: string) {
+  if (isIg(contact)) return "https://ig.me/m/" + encodeURIComponent(contact.slice(1));
   if (isMail(contact)) return mailHref(contact) + "?subject=" + encodeURIComponent("La tua richiesta") + "&body=" + encodeURIComponent(text);
   let d = contact.replace(/\D/g, "").replace(/^00/, "");
   if (!contact.trim().startsWith("+") && d.length <= 10) d = "39" + d; // numero italiano scritto senza prefisso
@@ -42,7 +45,7 @@ export function RichiesteCard() {
   );
 }
 
-export function Richieste() {
+export function Richieste({ admin = true }: { admin?: boolean }) {
   const { rows, err } = useList("requests", { order: "created_at", limit: 100 });
   const [landing] = useSetting<Record<string, any>>("landing", {});
   const [open, setOpen] = useState<Row | null>(null);
@@ -52,9 +55,9 @@ export function Richieste() {
   const accesa = landing.attiva === true && String(landing.titolare ?? "").trim().length >= 3 && isMail(landing.email);
   return (
     <>
-      <div className="top"><button className="btn sm" onClick={() => go("/altro")}>‹ Altro</button><button className="btn sm" onClick={() => setPagina(true)}>Pagina pubblica</button></div>
+      <div className="top"><button className="btn sm" onClick={() => go("/altro")}>‹ Altro</button>{admin && <button className="btn sm" onClick={() => setPagina(true)}>Pagina pubblica</button>}</div>
       <div className="brand">Richieste</div>
-      <p className="small mute">Arrivano dalla pagina «Che cosa ti serve?». {accesa ? "La pagina è accesa." : "La pagina è spenta: si accende da «Pagina pubblica»."}</p>
+      <p className="small mute">Arrivano dalla pagina «Che cosa ti serve?». {!admin ? "Qui puoi leggerle; a rispondere e confermare ci pensa Gabriel." : accesa ? "La pagina è accesa." : "La pagina è spenta: si accende da «Pagina pubblica»."}</p>
       {err && <p className="small" style={{ color: "var(--amber)" }}>La tabella delle richieste non c'è ancora: va incollato il file SQL in Supabase.</p>}
       <div className="rows mt">
         {rows.map((r) => (
@@ -66,16 +69,16 @@ export function Richieste() {
             <span className={"pill " + (STATO[r.status]?.[1] ?? "")}>{STATO[r.status]?.[0] ?? r.status}</span>
           </button>
         ))}
-        {rows.length === 0 && !err && <p className="empty">Nessuna richiesta ancora. Metti il link della pagina in bio.</p>}
+        {rows.length === 0 && !err && <p className="empty">{admin ? "Nessuna richiesta ancora. Metti il link della pagina in bio." : "Nessuna richiesta ancora."}</p>}
       </div>
       <div style={{ height: 76 }} />
-      {open && <Dettaglio r={open} nome={nome} onClose={() => setOpen(null)} />}
-      {pagina && <Pagina onClose={() => setPagina(false)} />}
+      {open && <Dettaglio r={open} nome={nome} admin={admin} onClose={() => setOpen(null)} />}
+      {admin && pagina && <Pagina onClose={() => setPagina(false)} />}
     </>
   );
 }
 
-function Dettaglio({ r, nome, onClose }: { r: Row; nome: (id: string) => string; onClose: () => void }) {
+function Dettaglio({ r, nome, admin, onClose }: { r: Row; nome: (id: string) => string; admin: boolean; onClose: () => void }) {
   const slots: { giorno: string; fascia: string }[] = Array.isArray(r.slots) ? r.slots : [];
   const s0 = slots[0];
   const [at, setAt] = useState(s0 ? `${s0.giorno}T${p2(FASCIA[s0.fascia]?.[1] ?? 15)}:00` : "");
@@ -86,7 +89,7 @@ function Dettaglio({ r, nome, onClose }: { r: Row; nome: (id: string) => string;
   const fail = (e: any) => toast("Errore: " + (e?.message ?? e));
   const cliente = async () => {
     if (r.client_id) return r.client_id as string;
-    const c = await db.insert("clients", { name: r.name, business: r.business || null, stage: "contattato", phone: isMail(r.contact) ? null : r.contact, email: isMail(r.contact) ? r.contact : null,
+    const c = await db.insert("clients", { name: r.name, business: r.business || null, stage: "contattato", phone: isMail(r.contact) || isIg(r.contact) ? null : r.contact, email: isMail(r.contact) ? r.contact : null,
       next_step: "Rispondere alla richiesta arrivata dalla pagina", notes: [(r.products ?? []).map(nome).join(", "), r.message].filter(Boolean).join("\n").slice(0, 1500) || null });
     await db.update("requests", r.id!, { client_id: c.id });
     r.client_id = c.id;
@@ -117,7 +120,8 @@ function Dettaglio({ r, nome, onClose }: { r: Row; nome: (id: string) => string;
     } catch (e) { fail(e); }
   };
   const segna = async (status: string, msg: string) => { try { await db.update("requests", r.id!, { status }); setStato(status); toast(msg); } catch (e) { fail(e); } };
-  const aperta = stato === "nuova" || stato === "proposta";
+  const aperta = admin && (stato === "nuova" || stato === "proposta");
+  const riassunto = [`Richiesta di ${r.name}${r.business ? " (" + r.business + ")" : ""}.`, (r.products as string[] ?? []).length ? "Vuole: " + (r.products as string[]).map(nome).join(", ") + "." : "", r.message ? String(r.message) : "", "Contatto: " + r.contact + "."].filter(Boolean).join("\n");
   return (
     <Sheet title={r.name} onClose={onClose}>
       <p className="small mute" style={{ marginTop: -8 }}>{quando(r.created_at)}{r.business ? `, ${r.business}` : ""}. {STATO[stato]?.[0] ?? stato}.</p>
@@ -125,8 +129,10 @@ function Dettaglio({ r, nome, onClose }: { r: Row; nome: (id: string) => string;
         {(r.products as string[] ?? []).map((id) => <div key={id} className="title">{nome(id)}</div>)}
         {r.message && <div className="prose small" style={{ marginTop: 6 }}>{r.message}</div>}
         <div className="flex wrap mt">
-          <a className="btn sm" href={isMail(r.contact) ? mailHref(r.contact) : telHref(r.contact)}>{r.contact}</a>
-          <a className="btn sm" href={scrivi(r.contact, `Ciao ${first}, sono Gabriel. Ho letto la tua richiesta: `)} target="_blank" rel="noopener noreferrer">{isMail(r.contact) ? "Rispondi per email" : "Rispondi su WhatsApp"}</a>
+          <a className="btn sm" href={isMail(r.contact) ? mailHref(r.contact) : isIg(r.contact) ? "https://instagram.com/" + encodeURIComponent(r.contact.slice(1)) : telHref(r.contact)} target={isIg(r.contact) ? "_blank" : undefined} rel="noopener noreferrer">{r.contact}</a>
+          {admin
+            ? <a className="btn sm" href={scrivi(r.contact, `Ciao ${first}, sono Gabriel. Ho letto la tua richiesta: `)} target="_blank" rel="noopener noreferrer">{"Rispondi " + via(r.contact)}</a>
+            : <a className="btn sm primary" href={"https://wa.me/?text=" + encodeURIComponent(riassunto)} target="_blank" rel="noopener noreferrer">Manda a Gabriel su WhatsApp</a>}
         </div>
       </div>
       {r.wants_call && (
@@ -146,22 +152,22 @@ function Dettaglio({ r, nome, onClose }: { r: Row; nome: (id: string) => string;
       {conf && (
         <div className="card" style={{ borderColor: "var(--venom)" }}>
           <div className="small">È in agenda. Adesso dillo a {first}:</div>
-          <a className="btn primary block mt" href={scrivi(r.contact, conf)} target="_blank" rel="noopener noreferrer">{isMail(r.contact) ? "Manda la conferma per email" : "Manda la conferma su WhatsApp"}</a>
+          <a className="btn primary block mt" href={scrivi(r.contact, conf)} target="_blank" rel="noopener noreferrer">{"Manda la conferma " + via(r.contact)}</a>
         </div>
       )}
-      {stato === "confermata" && (
+      {admin && stato === "confermata" && (
         <div className="card">
           <div className="t-label">Dopo la chiamata</div>
           <div style={{ height: 10 }} />
           <Field label="Incontro dal vivo: giorno e ora"><input className="input" type="datetime-local" value={dal} onChange={(e) => setDal(e.target.value)} /></Field>
           <Field label="Dove (facoltativo)"><input className="input" maxLength={120} placeholder="Da te in negozio, al bar…" value={dove} onChange={(e) => setDove(e.target.value)} /></Field>
           <button className="btn block" onClick={incontro}>Fissa l'incontro</button>
-          {inc && <a className="btn primary block mt" href={scrivi(r.contact, inc)} target="_blank" rel="noopener noreferrer">{isMail(r.contact) ? "Manda la conferma per email" : "Manda la conferma su WhatsApp"}</a>}
+          {inc && <a className="btn primary block mt" href={scrivi(r.contact, inc)} target="_blank" rel="noopener noreferrer">{"Manda la conferma " + via(r.contact)}</a>}
         </div>
       )}
-      {!r.client_id && stato !== "confermata" && <button className="btn block mt" onClick={async () => { try { await cliente(); toast("Aggiunto ai clienti"); } catch (e) { fail(e); } }}>Aggiungi ai clienti</button>}
+      {admin && !r.client_id && stato !== "confermata" && <button className="btn block mt" onClick={async () => { try { await cliente(); toast("Aggiunto ai clienti"); } catch (e) { fail(e); } }}>Aggiungi ai clienti</button>}
       {aperta && <button className="btn block mt" onClick={() => segna("chiusa", "Richiesta chiusa")}>Chiudi senza appuntamento</button>}
-      <button className="btn block mt" style={{ color: "var(--red)" }} onClick={async () => { if (!sure) return setSure(true); try { await db.remove("requests", r.id!); onClose(); } catch (e) { fail(e); } }}>{sure ? "Tocca ancora per eliminare" : "Elimina"}</button>
+      {admin && <button className="btn block mt" style={{ color: "var(--red)" }} onClick={async () => { if (!sure) return setSure(true); try { await db.remove("requests", r.id!); onClose(); } catch (e) { fail(e); } }}>{sure ? "Tocca ancora per eliminare" : "Elimina"}</button>}
     </Sheet>
   );
 }

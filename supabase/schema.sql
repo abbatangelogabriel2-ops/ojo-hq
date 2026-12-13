@@ -349,6 +349,9 @@ drop policy if exists member_rw on public.clients;
 create policy member_rw on public.clients for all to authenticated using (public.is_member()) with check (public.is_member());
 drop policy if exists member_rw on public.events;
 create policy member_rw on public.events for all to authenticated using (public.is_member()) with check (public.is_member());
+-- Chi collabora legge le richieste, senza poterle cambiare.
+drop policy if exists member_read on public.requests;
+create policy member_read on public.requests for select to authenticated using (public.is_member());
 
 drop policy if exists own_profile on public.profiles;
 create policy own_profile on public.profiles for select to authenticated using (id = auth.uid());

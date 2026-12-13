@@ -40,15 +40,19 @@ export function cleanRequest(b: any, cfg: ReturnType<typeof publicConfig>, today
   let contact = s(b?.contatto, 120);
   if (name.length < 2) return { errore: "Scrivi come ti chiami." };
   const isMail = EMAIL.test(contact), digits = contact.replace(/\D/g, "");
-  if (!isMail && !(digits.length >= 7 && digits.length <= 15 && /^[+\d\s().-]+$/.test(contact))) return { errore: "Scrivi un'email o un numero di telefono a cui risponderti." };
-  if (!isMail) contact = (contact.trim().startsWith("+") ? "+" : "") + digits;
+  const isTel = digits.length >= 7 && digits.length <= 15 && /^[+\d\s().-]+$/.test(contact);
+  // Nome Instagram: lettere, numeri, punto e trattino basso. Si salva sempre come «@nome».
+  const isIg = !isMail && !isTel && /^@?[A-Za-z0-9._]{4,30}$/.test(contact) && /[A-Za-z_]/.test(contact);
+  if (!isMail && !isTel && !isIg) return { errore: "Scrivi il tuo numero di telefono o il tuo nome Instagram." };
+  if (isIg) contact = "@" + contact.replace(/^@/, "").toLowerCase();
+  else if (!isMail) contact = (contact.trim().startsWith("+") ? "+" : "") + digits;
   const ids = new Set<string>(cfg.prodotti.map((p: { id: string }) => p.id));
   const raw = Array.isArray(b?.prodotti) ? b.prodotti : [];
   if (raw.length > 8 || raw.some((x: unknown) => typeof x !== "string" || !ids.has(x))) return { errore: "Scelta non valida." };
   const products = [...new Set(raw as string[])];
   if (!products.length && message.length < 10) return { errore: "Scegli che cosa ti serve o raccontalo in due righe." };
   if (b?.consenso !== true) return { errore: "Serve il tuo consenso per poterti rispondere." };
-  const wants = b?.chiamata === true && cfg.chiamate;
+  const wants = b?.chiamata === true && cfg.chiamate && !isIg;
   const slots: { giorno: string; fascia: string }[] = [];
   if (wants) {
     const max = new Date(Date.parse(today + "T12:00:00Z") + 60 * 864e5).toISOString().slice(0, 10);
