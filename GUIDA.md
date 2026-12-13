@@ -69,3 +69,13 @@ Per cambiarlo: modifica il file e importalo di nuovo.
 ## Sicurezza
 
 Cosa protegge i dati e i tre passi che puoi fare solo tu sono in `SICUREZZA.md`.
+
+## Numeri dei video
+
+REGIA → Altro → **Numeri dei video**. Per ogni video: gancio usato, visualizzazioni, like, condivisioni, quanti sono ancora lì dopo 3 secondi.
+L'app calcola condivisioni e like ogni 100 visualizzazioni e li confronta con il metro (1,5 e 3,3: i tassi del video più forte).
+Da Claude: «segna i numeri del video …» oppure «come stanno andando i video?».
+
+## Demo dell'agente
+
+`/demo/` è una pagina pubblica da far vedere ai clienti sul telefono: mostra come risponde un agente (orari, prenotazione, altre lingue, passaggio al titolare). Le risposte sono di esempio.

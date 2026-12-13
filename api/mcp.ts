@@ -234,6 +234,48 @@ const TOOLS: Tool[] = [
     },
   },
   {
+    name: "numeri_video", description: "Numeri dei video di Gabriel con i tassi che contano: condivisioni e like ogni 100 visualizzazioni, tenuta a 3 secondi, gancio usato.",
+    inputSchema: { type: "object", properties: {} },
+    async run(_a, c) {
+      const { data } = await c.from("settings").select("value").eq("key", "video_stats").maybeSingle();
+      const rows: any[] = Array.isArray(data?.value) ? data!.value : [];
+      const p = (x: number, y: number) => (y > 0 ? Math.round((x / y) * 1000) / 10 : 0);
+      return {
+        metro: "1,5 condivisioni e 3,3 like ogni 100 visualizzazioni (il video più forte finora)",
+        video: rows.sort((x, y) => (x.date < y.date ? 1 : -1)).map((v) => ({ titolo: v.title, data: v.date, gancio: v.hook ?? null, visualizzazioni: v.views, condivisioni_ogni_100: p(v.shares, v.views), like_ogni_100: p(v.likes, v.views), presenti_a_3s: v.hold3 ?? null, nuovi_follower: v.follows ?? null, nota: v.note ?? null })),
+      };
+    },
+  },
+  {
+    name: "segna_video", description: "Segna o aggiorna i numeri di un video (per titolo). Usalo quando Gabriel detta visualizzazioni, like, condivisioni di un suo video.",
+    inputSchema: { type: "object", required: ["titolo"], properties: { titolo: S("Titolo del video"), data: S("Uscita, AAAA-MM-GG"), gancio: S("Scritta o frase del primo secondo"), visualizzazioni: N(""), like: N(""), condivisioni: N(""), salvataggi: N(""), commenti: N(""), presenti_3s: N("Percentuale ancora presente dopo 3 secondi"), nuovi_follower: N(""), nota: S("Cosa ha imparato") } },
+    async run(a, c) {
+      const { data } = await c.from("settings").select("value").eq("key", "video_stats").maybeSingle();
+      const rows: any[] = Array.isArray(data?.value) ? data!.value : [];
+      const title = String(a.titolo).trim().slice(0, 120);
+      let v = rows.find((x) => String(x.title).toLowerCase() === title.toLowerCase());
+      if (!v) {
+        if (rows.length >= 300) throw new Error("Troppi video salvati: eliminane qualcuno dall'app.");
+        v = { id: Math.random().toString(36).slice(2, 10), title, date: romeDate(), views: 0, likes: 0, shares: 0 };
+        rows.unshift(v);
+      }
+      const n = (x: any) => Math.max(0, Math.round(x));
+      if (a.data) v.date = a.data;
+      if (a.gancio !== undefined) v.hook = String(a.gancio).slice(0, 300);
+      if (a.visualizzazioni != null) v.views = n(a.visualizzazioni);
+      if (a.like != null) v.likes = n(a.like);
+      if (a.condivisioni != null) v.shares = n(a.condivisioni);
+      if (a.salvataggi != null) v.saves = n(a.salvataggi);
+      if (a.commenti != null) v.comments = n(a.commenti);
+      if (a.presenti_3s != null) v.hold3 = Math.min(100, Math.max(0, a.presenti_3s));
+      if (a.nuovi_follower != null) v.follows = n(a.nuovi_follower);
+      if (a.nota !== undefined) v.note = String(a.nota).slice(0, 500);
+      const { error } = await c.from("settings").upsert({ key: "video_stats", value: rows });
+      if (error) throw error;
+      return `Numeri di "${title}" salvati.`;
+    },
+  },
+  {
     name: "obiettivi", description: "Obiettivi del mese e a che punto è Gabriel.",
     inputSchema: { type: "object", properties: { mese: S("AAAA-MM") } },
     async run(a, c) {
@@ -271,6 +313,8 @@ const RULES: Record<string, { pattern?: RegExp; min?: number; max?: number }> = 
   quando: { pattern: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/ },
   importo: { min: 0.01, max: 1e6 },
   giorni: { min: 1, max: 90 },
+  visualizzazioni: { min: 0, max: 1e9 }, like: { min: 0, max: 1e9 }, condivisioni: { min: 0, max: 1e9 }, salvataggi: { min: 0, max: 1e9 },
+  commenti: { min: 0, max: 1e9 }, nuovi_follower: { min: 0, max: 1e9 }, presenti_3s: { min: 0, max: 100 },
   valore_mese: { min: 0, max: 1e6 },
   traguardo: { min: 0, max: 1e6 }, risparmio: { min: 0, max: 1e6 }, soldi_da_parte: { min: 0, max: 1e7 },
   ufficio: { min: 0, max: 1e6 }, cliente_medio: { min: 1, max: 1e6 },

@@ -74,6 +74,12 @@ export function seed() {
     watch_accounts: [],
     social_stats: [],
     settings: [{
+      key: "video_stats",
+      value: [
+        { id: "v1", title: "Esempio: il video che è girato", date: d(-12), hook: "Guarda cosa hanno ripreso", views: 30000, likes: 1000, shares: 450, hold3: 68 },
+        { id: "v2", title: "Esempio: il video normale", date: d(-4), hook: "Oggi vi racconto", views: 4200, likes: 96, shares: 21, hold3: 44 },
+      ],
+    }, {
       key: "piano_data",
       value: {
         weeks: [

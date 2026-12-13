@@ -5,6 +5,7 @@ import {
   today, useList, useRoute, useSession, ymd, handle, mailHref, telHref, waHref,
 } from "../shared/kit";
 import { daysSince, Messaggi, Piano, Rotta, RottaCard, toCall } from "./rotta";
+import { VideoNumeri } from "./video";
 import {
   ClientForm, CreditForm, EventForm, EVENT_KIND, GoalForm, InvoiceForm, RecurringForm, STAGES, TASK_KIND, TASK_STATUS, TaskForm, TxForm,
 } from "./forms";
@@ -70,6 +71,7 @@ function Shell({ admin }: { admin: boolean }) {
     case "rotta": screen = <Rotta />; break;
     case "piano": screen = <Piano />; break;
     case "messaggi": screen = <Messaggi />; break;
+    case "video": screen = <VideoNumeri />; break;
     case "altro":
       screen = p[1] === "obiettivi" ? <Goals /> : p[1] === "crediti" ? <Credits /> : p[1] === "fatture" ? <Invoices />
         : p[1] === "impostazioni" ? <Settings admin={admin} /> : <More admin={admin} />;
@@ -491,7 +493,7 @@ function Work() {
 // ───────── Altro ─────────
 function More({ admin }: { admin: boolean }) {
   const items = admin
-    ? [["../rotta", "Rotta verso il traguardo"], ["../piano", "Piano settimana per settimana"], ["../messaggi", "Listino e messaggi pronti"], ["obiettivi", "Obiettivi del mese"], ["crediti", "Crediti AI"], ["fatture", "Fatture per il commercialista"], ["impostazioni", "Impostazioni"]]
+    ? [["../rotta", "Rotta verso il traguardo"], ["../piano", "Piano settimana per settimana"], ["../messaggi", "Listino e messaggi pronti"], ["../video", "Numeri dei video"], ["obiettivi", "Obiettivi del mese"], ["crediti", "Crediti AI"], ["fatture", "Fatture per il commercialista"], ["impostazioni", "Impostazioni"]]
     : [["impostazioni", "Impostazioni"]];
   return (
     <>

@@ -11,6 +11,7 @@ Controllo fatto il 13 dicembre 2026. Qui c'è cosa protegge cosa, cosa è stato 
 - **Pagine.** Il sito manda intestazioni che vietano codice esterno, l'inserimento in altre pagine e i collegamenti verso server diversi da Supabase (`vercel.json`).
 - **Collegamento a Claude** (`/api/mcp`). Serve una chiave di almeno 24 caratteri, altrimenti resta chiuso. Ogni dato in ingresso viene controllato (tipo, lunghezza, valori ammessi). Non esistono strumenti che cancellano. Se un nome corrisponde a più clienti, si ferma e chiede.
 - **RADAR.** Quello che legge in rete è trattato come informazione, non come ordine. I link che salva sono solo `https`.
+- **Demo dell'agente** (`/demo/`). È pubblica apposta, ma è scritta a mano e gira solo nel telefono di chi la apre: non chiama nessun servizio, non costa niente, non tocca nessun dato.
 - **Motori automatici** (GitHub Actions). Possono solo leggere il codice. Le azioni usate sono fissate a una versione precisa.
 
 ## Cosa è stato corretto il 13 dicembre
@@ -37,4 +38,4 @@ In più, quando colleghi Claude: su Vercel la variabile `MCP_KEY` deve avere alm
 
 ## Prove
 
-Le prove automatiche coprono: regole del database prima e dopo la correzione (19), collegamento a Claude (27), app nel browser con file ostili e link pericolosi (35).
+Le prove automatiche coprono: regole del database prima e dopo la correzione (19), collegamento a Claude (28), app nel browser con file ostili, link pericolosi e pagine nuove (51).
