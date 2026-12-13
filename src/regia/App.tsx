@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { currentRole, db, DEMO, supabase, type Row } from "../shared/db";
+import { currentRole, db, DEMO, myName, supabase, type Row } from "../shared/db";
 import {
   DemoBanner, enablePush, eur, faceId, FaceIdGate, fmtDay, fmtTime, go, icons, Login, monthEnd, Sheet, shiftMonth, Tabs, thisMonth, toast, Toaster,
   today, useList, useRoute, useSession, ymd, handle, mailHref, telHref, waHref,
@@ -9,6 +9,7 @@ import { VideoNumeri } from "./video";
 import { AgentiClienti, BriefCard, Squadra } from "./agenti";
 import { Richieste, RichiesteCard } from "./richieste";
 import { Stato } from "./stato";
+import { Corsi } from "./corsi";
 import {
   ClientForm, CreditForm, EventForm, EVENT_KIND, GoalForm, InvoiceForm, RecurringForm, STAGES, TASK_KIND, TASK_STATUS, TaskForm, TxForm,
 } from "./forms";
@@ -79,12 +80,12 @@ function Shell({ admin }: { admin: boolean }) {
   const p = route.parts;
   const section = "/" + (p[0] ?? "");
   let screen;
-  if (!admin && !["/agenda", "/clienti", "/altro", "/richieste"].includes(section)) { go("/agenda"); return null; }
+  if (!admin && !["/agenda", "/clienti", "/altro", "/richieste", "/corsi"].includes(section)) { go("/agenda"); return null; }
   switch (p[0]) {
     case undefined: screen = <Home />; break;
     case "soldi": screen = <Money />; break;
     case "clienti": screen = p[1] ? <ClientDetail id={p[1]} admin={admin} /> : <Clients filter={route.q.get("f")} admin={admin} />; break;
-    case "agenda": screen = <Agenda />; break;
+    case "agenda": screen = <Agenda saluta={!admin} />; break;
     case "lavori": screen = <Work />; break;
     case "rotta": screen = <Rotta />; break;
     case "piano": screen = <Piano />; break;
@@ -94,6 +95,7 @@ function Shell({ admin }: { admin: boolean }) {
     case "agenti": screen = <AgentiClienti />; break;
     case "richieste": screen = <Richieste admin={admin} />; break;
     case "stato": screen = <Stato />; break;
+    case "corsi": screen = <Corsi admin={admin} />; break;
     case "altro":
       screen = p[1] === "obiettivi" ? <Goals /> : p[1] === "crediti" ? <Credits /> : p[1] === "fatture" ? <Invoices />
         : p[1] === "impostazioni" ? <Settings admin={admin} /> : <More admin={admin} />;
@@ -112,6 +114,7 @@ function Shell({ admin }: { admin: boolean }) {
     : [
         { to: "/agenda", label: "Agenda", icon: icons.cal },
         { to: "/richieste", label: "Richieste", icon: icons.tasks },
+        { to: "/corsi", label: "Corsi", icon: icons.book },
         { to: "/clienti", label: "Clienti", icon: icons.people },
         { to: "/altro", label: "Altro", icon: icons.more },
       ];
@@ -431,8 +434,10 @@ function ClientDetail({ id, admin }: { id: string; admin: boolean }) {
 }
 
 // ───────── Agenda ─────────
-function Agenda() {
+function Agenda({ saluta = false }: { saluta?: boolean }) {
   const [past, setPast] = useState(false);
+  const [chi, setChi] = useState("");
+  useEffect(() => { if (saluta) myName().then(setChi); }, [saluta]);
   const start = new Date(); start.setHours(0, 0, 0, 0);
   const { rows } = useList("events", past
     ? { filters: [["starts_at", "lte", start.toISOString()]], order: "starts_at", limit: 60 }
@@ -442,6 +447,7 @@ function Agenda() {
   for (const e of rows as Row[]) (groups[new Date(e.starts_at).toDateString()] ??= []).push(e);
   return (
     <>
+      {saluta && chi && <p className="t-h2" style={{ margin: "4px 2px 2px" }}>Ciao {chi}.</p>}
       <div className="top"><div className="brand">Agenda</div><button className="btn sm" onClick={() => open("event")}>+ Nuovo</button></div>
       <div className="chips" style={{ marginBottom: 12 }}>
         <button className={"chip" + (!past ? " on" : "")} onClick={() => setPast(false)}>In arrivo</button>
@@ -518,7 +524,7 @@ function Work() {
 // ───────── Altro ─────────
 function More({ admin }: { admin: boolean }) {
   const items = admin
-    ? [["../stato", "Stato del sistema: cosa è acceso"], ["../richieste", "Richieste dalla pagina"], ["../squadra", "Squadra di agenti"], ["../agenti", "Agenti dei clienti"], ["../rotta", "Rotta verso il traguardo"], ["../piano", "Piano settimana per settimana"], ["../messaggi", "Listino e messaggi pronti"], ["../video", "Numeri dei video"], ["obiettivi", "Obiettivi del mese"], ["crediti", "Crediti AI"], ["fatture", "Fatture per il commercialista"], ["impostazioni", "Impostazioni"]]
+    ? [["../stato", "Stato del sistema: cosa è acceso"], ["../richieste", "Richieste dalla pagina"], ["../corsi", "Corsi e aggiornamenti per chi collabora"], ["../squadra", "Squadra di agenti"], ["../agenti", "Agenti dei clienti"], ["../rotta", "Rotta verso il traguardo"], ["../piano", "Piano settimana per settimana"], ["../messaggi", "Listino e messaggi pronti"], ["../video", "Numeri dei video"], ["obiettivi", "Obiettivi del mese"], ["crediti", "Crediti AI"], ["fatture", "Fatture per il commercialista"], ["impostazioni", "Impostazioni"]]
     : [["impostazioni", "Impostazioni"]];
   return (
     <>
@@ -599,23 +605,45 @@ function Invoices() {
 function Inviti() {
   const [list, setList] = useState<string[]>([]);
   const [mail, setMail] = useState("");
+  const [nome, setNome] = useState("");
   const load = () => { supabase?.from("invites").select("email").order("created_at").then(({ data }) => setList((data ?? []).map((x: any) => x.email))); };
   useEffect(load, []);
   if (!supabase) return null;
-  const add = async () => {
-    const e = mail.trim().toLowerCase();
+  const [pw, setPw] = useState<{ email: string; password?: string; esiste?: boolean } | null>(null);
+  const add = async (again?: string) => {
+    const e = (again ?? mail).trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(e)) return toast("Scrivi un'email valida");
-    const { error } = await supabase!.from("invites").upsert({ email: e });
-    if (error) return toast("Non riesco a salvare l'invito");
-    setMail(""); load(); toast("Invito salvato");
+    try {
+      const { data } = await supabase!.auth.getSession();
+      const r = await fetch("/api/invita", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + (data.session?.access_token ?? "") }, body: JSON.stringify({ email: e, nome: again ? "" : nome.trim() }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) return toast(r.status === 503 ? "Il server non riesce a creare l'account" : "Invito non riuscito");
+      setPw({ email: e, password: j.password, esiste: j.esiste }); setMail(""); setNome(""); load();
+    } catch { toast("Invito non riuscito: controlla la connessione"); }
+  };
+  const rinomina = async (e: string) => {
+    const n = (window.prompt("Come si chiama? È il nome del saluto «Ciao …».") ?? "").trim();
+    if (n.length < 2) return;
+    const { data } = await supabase!.auth.getSession();
+    const r = await fetch("/api/invita", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + (data.session?.access_token ?? "") }, body: JSON.stringify({ email: e, nome: n, soloNome: true }) }).catch(() => null);
+    toast(r?.ok ? "Nome salvato: " + n : r?.status === 404 ? "Prima crea il suo account" : "Non riesco a salvare il nome");
   };
   const del = async (e: string) => { const { error } = await supabase!.from("invites").delete().eq("email", e); if (error) return toast("Non riesco a togliere l'invito"); load(); };
   return (
     <div className="card mt">
       <div className="t-label">Collaboratori</div>
-      <p className="small mute" style={{ marginTop: 6 }}>Chi inviti vede agenda, clienti e richieste. Soldi, lavori e agenti restano solo tuoi. Dopo l'invito va creato il suo account in Supabase.</p>
-      {list.map((e) => <div key={e} className="flex" style={{ marginTop: 8, alignItems: "center" }}><span className="grow small">{e}</span><button className="btn sm" onClick={() => del(e)}>Togli</button></div>)}
-      <div className="flex mt"><input className="input grow" type="email" placeholder="email@esempio.it" value={mail} onChange={(e) => setMail(e.target.value)} /><button className="btn sm" onClick={add}>Invita</button></div>
+      <p className="small mute" style={{ marginTop: 6 }}>Chi inviti vede agenda, richieste, corsi e clienti. Soldi, lavori e agenti restano solo tuoi. Non parte nessuna email: l'account si crea qui e la password gliela dai tu.</p>
+      {list.map((e) => <div key={e} className="flex" style={{ marginTop: 8, alignItems: "center", gap: 8 }}><span className="grow small">{e}</span><button className="btn sm" onClick={() => rinomina(e)}>Nome</button><button className="btn sm" onClick={() => add(e)}>Crea account</button><button className="btn sm" onClick={() => del(e)}>Togli</button></div>)}
+      <div className="mt"><input className="input" maxLength={40} placeholder="Nome (per il saluto)" value={nome} onChange={(e) => setNome(e.target.value)} /></div>
+      <div className="flex" style={{ marginTop: 8 }}><input className="input grow" type="email" placeholder="email@esempio.it" value={mail} onChange={(e) => setMail(e.target.value)} /><button className="btn sm" onClick={() => add()}>Invita</button></div>
+      {pw && (
+        <div className="card" style={{ borderColor: "var(--venom)" }}>
+          {pw.password
+            ? <><div className="small">Account pronto per {pw.email}. Password provvisoria, la vedi solo adesso:</div><div className="title" style={{ margin: "8px 0", fontFamily: "var(--mono)", userSelect: "all" }}>{pw.password}</div><div className="small mute">Dagliela tu. Entra con email e password e la cambia da Impostazioni.</div></>
+            : <div className="small">{pw.email} ha già un account: entra con la password che ha.</div>}
+          <button className="btn sm mt" onClick={() => setPw(null)}>Ho fatto</button>
+        </div>
+      )}
     </div>
   );
 }

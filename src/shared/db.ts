@@ -126,6 +126,16 @@ export const db = {
 };
 
 // ───── Accesso ─────
+/** Il nome scritto nel proprio profilo (per il saluto). Vuoto se non c'è. */
+export async function myName(): Promise<string> {
+  if (!supabase) return "";
+  try {
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) return "";
+    const { data } = await supabase.from("profiles").select("name").eq("id", u.user.id).maybeSingle();
+    return String(data?.name ?? "").trim().split(/\s+/)[0].slice(0, 30);
+  } catch { return ""; }
+}
 export async function currentRole(): Promise<"admin" | "collab" | "in_attesa" | null> {
   if (!supabase) return "admin";
   const { data: u } = await supabase.auth.getUser();
