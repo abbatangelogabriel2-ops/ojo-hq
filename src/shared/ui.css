@@ -285,6 +285,47 @@ body:has(.lp4)::before, body:has(.lp4)::after { display: none; }
 .lp4-foot p { margin: 0; font-size: 13.5px; color: var(--soft); }
 .lp4-foot a { color: var(--bone); }
 
+/* Il segnaposto: Tirano sulla carta. */
+.lp4-hero > .lp4-pin { position: absolute; left: 58%; top: 31%; z-index: 1; display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 10.5px; font-weight: 500; letter-spacing: .07em; text-transform: uppercase; color: var(--ink); pointer-events: none; }
+.lp4-pin i { width: 11px; height: 11px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 5px var(--venom), 0 0 0 6.5px var(--ink); }
+.lp4-pin span { padding: 4px 8px; border-radius: 7px; background: var(--ink); color: var(--paper); }
+/* I tre passi: è una sequenza vera, quindi è numerata. */
+.lp4-k2 { margin-top: 40px; }
+.lp4-steps { list-style: none; margin: 0; padding: 0; counter-reset: p; border-top: 1px solid var(--rule); }
+.lp4-steps li { counter-increment: p; display: grid; grid-template-columns: 38px 1fr; column-gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--rule); }
+.lp4-steps li::before { content: counter(p); grid-row: 1 / span 2; font-family: var(--serif); font-style: italic; font-size: 34px; line-height: .9; color: var(--venom); }
+.lp4-steps b { font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
+.lp4-steps span { color: var(--soft); font-size: 14.5px; }
+.lp4-scelti { margin: 0 0 30px; padding: 12px 14px; border-radius: 12px; background: rgba(11, 18, 9, .06); font-size: 14.5px; color: var(--ink3); }
+.lp4-scelti b { color: var(--ink); font-weight: 600; }
+.lp4-legal { margin-top: 6px !important; font-size: 12px !important; opacity: .8; }
+/* La barra che accompagna. */
+.lp4-bar { position: fixed; left: 50%; bottom: calc(var(--safe-b) + 14px); z-index: 20; width: min(calc(100vw - 28px), 420px); height: 60px; padding: 0 8px 0 20px; display: flex; align-items: center; justify-content: space-between; border-radius: 18px; background: var(--ink); color: var(--paper); box-shadow: 0 18px 40px -14px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(236, 233, 225, .14); font-weight: 500; transform: translate(-50%, 90px); opacity: 0; pointer-events: none; transition: transform .35s cubic-bezier(.2, .8, .2, 1), opacity .25s ease; }
+.lp4-bar.on { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+.lp4-bar a { height: 44px; padding: 0 20px; display: inline-flex; align-items: center; border-radius: 12px; background: var(--venom); color: var(--ink); font-weight: 600; text-decoration: none; }
+
+/* Schermo grande: la stessa carta, aperta. */
+@media (min-width: 1100px) {
+  .lp4 { max-width: none; }
+  .lp4-hero { min-height: 100svh; padding: 28px 56px 110px; }
+  .lp4-body { display: grid; grid-template-columns: 1fr 380px; column-gap: 56px; align-items: end; }
+  .lp4-body .lp4-h { grid-column: 1; grid-row: 1 / span 4; margin: 0; }
+  .lp4-body > :not(.lp4-h) { grid-column: 2; }
+  .lp4-h .s { font-size: min(15vw, 250px); }
+  .lp4-h .g { font-size: min(10.6vw, 178px); }
+  .lp4-hero > .lp4-pin { left: 66%; top: 26%; }
+  .lp4-dark { padding: 64px max(56px, calc((100vw - 1180px) / 2)) 28px; }
+  .lp4-dark .lp-opts { display: grid; grid-template-columns: 1fr 1fr; column-gap: 64px; }
+  .lp4-dark .lp-opt b { font-size: 30px; }
+  .lp4-steps { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 48px; border-top: 0; }
+  .lp4-steps li { border-top: 1px solid var(--rule); }
+  .lp4-band { margin-inline: calc(max(56px, (100vw - 1180px) / 2) * -1); margin-top: 64px; }
+  .lp4-mq.s { font-size: 76px; } .lp4-mq.g { font-size: 66px; }
+  .lp4-form { padding: 80px max(56px, calc((100vw - 660px) / 2)) 120px; }
+  .lp4-foot { padding: 56px 56px 36px; }
+  .lp4-word { font-size: min(27vw, 430px); margin-left: -12px; }
+}
+
 /* Componenti comuni delle risposte e della spunta. */
 .lp-q { font-family: var(--serif); font-weight: 400; }
 .lp-opts { position: relative; overflow: hidden; }

@@ -10,6 +10,8 @@ const FASCE: [string, string][] = [["mattina", "Mattina 9–12"], ["pranzo", "Pr
 const p2 = (n: number) => String(n).padStart(2, "0");
 const day = (plus: number) => { const d = new Date(); d.setDate(d.getDate() + plus); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
 const EMAIL = /^[^\s@<>()"',;]+@[^\s@<>()"',;]+\.[a-z]{2,}$/i;
+const BOZZA = "richiesta-bozza";
+const PASSI: [string, string][] = [["Scegli e scrivi", "Due minuti, senza impegno."], ["Ti rispondo io", "Di persona, al contatto che mi lasci."], ["Ci sentiamo, se vuoi", "L'orario vale quando te lo confermo."]];
 const SUB = "Video, spot e agenti AI per le attività della Valtellina. Dimmi che cosa ti serve: ti rispondo io.";
 
 // Le curve di livello dietro a una sezione (chiara o scura).
@@ -34,9 +36,35 @@ export default function App() {
   const [stato, setStato] = useState<"form" | "invio" | "ok">("form");
   const [errore, setErrore] = useState("");
   const t0 = useRef(Date.now());
+  const modulo = useRef<HTMLElement>(null);
+  const [inModulo, setInModulo] = useState(false);
+
+  // La bozza resta su questo telefono: se la pagina si ricarica (succede spesso dentro Instagram) non si perde quello che si è scritto.
+  useEffect(() => {
+    try {
+      const b = JSON.parse(localStorage.getItem(BOZZA) || "null");
+      if (b && typeof b === "object") {
+        setF((p) => ({ ...p, messaggio: String(b.messaggio || "").slice(0, 1500), nome: String(b.nome || "").slice(0, 80), attivita: String(b.attivita || "").slice(0, 100), contatto: String(b.contatto || "").slice(0, 120) }));
+        if (Array.isArray(b.scelti)) setScelti(b.scelti.filter((x: unknown) => typeof x === "string").slice(0, 12));
+      }
+    } catch { /* senza bozza */ }
+  }, []);
+  useEffect(() => {
+    try {
+      if (stato === "ok") localStorage.removeItem(BOZZA);
+      else localStorage.setItem(BOZZA, JSON.stringify({ messaggio: f.messaggio, nome: f.nome, attivita: f.attivita, contatto: f.contatto, scelti }));
+    } catch { /* memoria non disponibile */ }
+  }, [f.messaggio, f.nome, f.attivita, f.contatto, scelti, stato]);
+  useEffect(() => {
+    const el = modulo.current;
+    if (!el || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver((e) => setInModulo(e[0].isIntersecting), { rootMargin: "0px 0px -35% 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [cfg, stato]);
 
   useEffect(() => {
-    fetch("/api/richiesta").then(async (r) => { const j = r.ok ? await r.json() : null; setCfg(j && j.attiva === true && Array.isArray(j.prodotti) ? j : "spenta"); }).catch(() => setCfg("spenta"));
+    fetch("/api/richiesta").then(async (r) => { const j = r.ok ? await r.json() : null; const ok = j && j.attiva === true && Array.isArray(j.prodotti); setCfg(ok ? j : "spenta"); if (ok) setScelti((p) => p.filter((id) => j.prodotti.some((x: Prodotto) => x.id === id))); }).catch(() => setCfg("spenta"));
   }, []);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
   const tocca = (id: string) => setScelti((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
@@ -64,6 +92,7 @@ export default function App() {
   const testa = (stato: [string, boolean], a: string, b: string | undefined, sotto: ReactNode) => (
     <section className="lp4-hero">
       <Valle />
+      <div className="lp4-pin" aria-hidden="true"><i /><span>Tirano</span></div>
       <header className="lp4-top">
         <span className="lp4-mark" aria-label="Gabriel">G<i /></span>
         <a className="lp4-ig" href={"https://instagram.com/" + ig} rel="noopener noreferrer">@{ig}</a>
@@ -79,6 +108,7 @@ export default function App() {
     <footer className="lp4-foot">
       <div className="lp4-word" aria-hidden="true"><span>Gab</span><b>riel</b></div>
       <p>Video, spot e agenti AI. Tirano, Valtellina. <a href={"https://instagram.com/" + ig} rel="noopener noreferrer">@{ig}</a></p>
+      {cfg && cfg !== "spenta" && <p className="lp4-legal">{cfg.titolare}</p>}
     </footer>
   );
   if (cfg === null) return <main className="lp4">{testa(["Un momento", false], "Che cosa", "ti serve?", null)}</main>;
@@ -102,6 +132,7 @@ export default function App() {
       {piede}
     </main>
   );
+  const nomiScelti = cfg.prodotti.filter((p) => scelti.includes(p.id)).map((p) => p.nome);
   return (
     <main className="lp4">
       {testa(["Richieste aperte", true], "Che cosa", "ti serve?", <>
@@ -121,10 +152,13 @@ export default function App() {
           ))}
         </div>
         <p className="lp-note">Vuoi vedere come risponde un agente? <a href="./demo/">Prova la demo</a>.</p>
+        <h2 className="lp4-k lp4-k2">Poi che cosa succede</h2>
+        <ol className="lp4-steps">{PASSI.map(([a, b]) => <li key={a}><b>{a}</b><span>{b}</span></li>)}</ol>
         <div className="lp4-band" aria-hidden="true"><Nastro voci={COSE} cls="s" /><Nastro voci={PAESI} cls="g" /></div>
       </section>
 
-      <section className="lp4-form">
+      <section className="lp4-form" id="modulo" ref={modulo}>
+          {nomiScelti.length > 0 && <p className="lp4-scelti">Hai scelto <b>{nomiScelti.join(", ")}</b>.</p>}
           <h2 className="lp-q">Raccontami in due righe</h2>
           <p className="lp-hint">Che attività hai e che cosa vorresti ottenere. Se non lo sai ancora, va bene lo stesso.</p>
           <textarea className="input" rows={4} maxLength={1500} value={f.messaggio} onChange={set("messaggio")} aria-label="Raccontami in due righe" />
@@ -176,6 +210,11 @@ export default function App() {
           </details>
       </section>
       {piede}
+      {/* La barra che accompagna: compare dopo la prima scelta e sparisce quando il modulo è in vista. */}
+      <div className={"lp4-bar" + (scelti.length > 0 && !inModulo ? " on" : "")} aria-hidden={!(scelti.length > 0 && !inModulo)}>
+        <span>{scelti.length === 1 ? "1 scelta" : scelti.length + " scelte"}</span>
+        <a href="#modulo" tabIndex={scelti.length > 0 && !inModulo ? 0 : -1}>Continua</a>
+      </div>
     </main>
   );
 }
