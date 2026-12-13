@@ -9,7 +9,6 @@ type Fascia = { giorno: string; fascia: string };
 const FASCE: [string, string][] = [["mattina", "Mattina 9–12"], ["pranzo", "Pranzo 12–14"], ["pomeriggio", "Pomeriggio 14–18"], ["sera", "Sera 18–21"]];
 const p2 = (n: number) => String(n).padStart(2, "0");
 const day = (plus: number) => { const d = new Date(); d.setDate(d.getDate() + plus); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
-const EMAIL = /^[^\s@<>()"',;]+@[^\s@<>()"',;]+\.[a-z]{2,}$/i;
 // La foto in testa alla pagina: si accende quando il file io.webp è in public/ (VITE_FOTO=1 nella build).
 const FOTO = import.meta.env.VITE_FOTO === "1";
 const BOZZA = "richiesta-bozza";
@@ -20,7 +19,8 @@ const copia = async (t: string) => {
   try { await navigator.clipboard.writeText(t); return true; } catch { /* provo il modo vecchio */ }
   try { const a = document.createElement("textarea"); a.value = t; a.setAttribute("readonly", ""); a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select(); const ok = document.execCommand("copy"); a.remove(); return ok; } catch { return false; }
 };
-const PASSI: [string, string][] = [["Scegli e scrivi", "Due minuti, senza impegno."], ["Ti rispondo io", "Di persona, al contatto che mi lasci."], ["Ci sentiamo, se vuoi", "L'orario vale quando te lo confermo."]];
+const PASSI: [string, string][] = [["Scegli e proponi un orario", "Due minuti, senza impegno."], ["Ti chiamo io", "Una chiamata breve per capire il progetto."], ["Ci vediamo dal vivo", "Con un'idea chiara e un prezzo chiaro."]];
+const BUDGET = ["", "Meno di 500 €", "500–1.000 €", "1.000–2.000 €", "Più di 2.000 €"];
 const SUB = "Video, spot e agenti AI per le attività della Valtellina. Dimmi che cosa ti serve: ti rispondo io.";
 
 // Le curve di livello dietro a una sezione (chiara o scura).
@@ -43,7 +43,8 @@ export default function App() {
   const [copiato, setCopiato] = useState(false);
   const [scelti, setScelti] = useState<string[]>([]);
   const [f, setF] = useState({ messaggio: "", nome: "", attivita: "", contatto: "", sito: "" });
-  const [chiamata, setChiamata] = useState(false);
+  const [chiamata] = useState(true);
+  const [budget, setBudget] = useState("");
   const [fasce, setFasce] = useState<Fascia[]>([{ giorno: day(1), fascia: "pomeriggio" }]);
   const [consenso, setConsenso] = useState(false);
   const [stato, setStato] = useState<"form" | "invio" | "ok" | "copiato">("form");
@@ -100,12 +101,12 @@ export default function App() {
     const contatto = f.contatto.trim(), cifre = contatto.replace(/\D/g, "");
     if (!scelti.length && f.messaggio.trim().length < 10) return setErrore("Scegli che cosa ti serve o raccontalo in due righe.");
     if (f.nome.trim().length < 2) return setErrore("Scrivi come ti chiami.");
-    if (!EMAIL.test(contatto) && !(cifre.length >= 7 && cifre.length <= 15)) return setErrore("Scrivi un'email o un numero di telefono a cui risponderti.");
+    if (!(cifre.length >= 7 && cifre.length <= 15)) return setErrore("Scrivi il numero a cui posso chiamarti.");
     if (!consenso) return setErrore("Metti la spunta qui sopra: mi serve per poterti rispondere.");
     setErrore(""); setStato("invio");
     try {
       const r = await fetch("/api/richiesta", { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...f, prodotti: scelti, chiamata, fasce: chiamata ? fasce : [], consenso: true, ms: Date.now() - t0.current }) });
+        body: JSON.stringify({ ...f, messaggio: ((budget ? "Budget indicativo: " + budget + ".\n" : "") + f.messaggio).slice(0, 1500), prodotti: scelti, chiamata, fasce: chiamata ? fasce : [], consenso: true, ms: Date.now() - t0.current }) });
       const j = await r.json().catch(() => ({}));
       if (r.ok && j.ok) { setStato("ok"); window.scrollTo(0, 0); return; }
       setErrore(typeof j.errore === "string" && r.status < 500 ? j.errore : "Non sono riuscito a mandare la richiesta. Riprova tra poco.");
@@ -153,7 +154,7 @@ export default function App() {
   if (stato === "ok") return (
     <main className="lp4">
       {testa(["Richiesta arrivata", true], "Ricevuto.", undefined, <>
-        <p className="lp4-sub">Grazie {f.nome.trim().split(/\s+/)[0]}. Leggo io la tua richiesta e ti rispondo di persona al contatto che mi hai lasciato.</p>
+        <p className="lp4-sub">Grazie {f.nome.trim().split(/\s+/)[0]}. Leggo io la tua richiesta e ti scrivo su WhatsApp per confermare la chiamata.</p>
         {chiamata && <p className="lp4-sub">L'orario della chiamata vale quando te lo confermo io.</p>}
         <a className="btn lp-send" href={"https://instagram.com/" + ig} rel="noopener noreferrer">Intanto guarda i miei lavori</a>
       </>)}
@@ -195,18 +196,14 @@ export default function App() {
           <p className="lp-hint">{diretto ? "Ti rispondo io, nella chat." : "Ti scrivo io, nessun altro."}</p>
           <label className="field"><span>Come ti chiami</span><input className="input" maxLength={80} autoComplete="name" value={f.nome} onChange={set("nome")} /></label>
           <label className="field"><span>La tua attività (se ne hai una)</span><input className="input" maxLength={100} autoComplete="organization" value={f.attivita} onChange={set("attivita")} /></label>
-          {!diretto && <label className="field"><span>Email o numero di telefono</span><input className="input" maxLength={120} inputMode="email" autoCapitalize="none" autoComplete="email" value={f.contatto} onChange={set("contatto")} /></label>}
+          {!diretto && <label className="field"><span>Il tuo numero (ti chiamo o ti scrivo su WhatsApp)</span><input className="input" maxLength={24} type="tel" inputMode="tel" autoComplete="tel" value={f.contatto} onChange={set("contatto")} /></label>}
+          {!diretto && <label className="field"><span>Budget indicativo (se ce l'hai già in mente)</span><select className="input" value={budget} onChange={(e) => setBudget(e.target.value)}>{BUDGET.map((b) => <option key={b} value={b}>{b || "Ne parliamo in chiamata"}</option>)}</select></label>}
           <div className="lp-trap" aria-hidden="true"><label>Sito<input tabIndex={-1} autoComplete="off" value={f.sito} onChange={set("sito")} /></label></div>
 
           {cfg.chiamate && !diretto && (
             <>
-              <h2 className="lp-q">Vuoi parlarne a voce?</h2>
-              <div className="lp-opts">
-                <button type="button" className="lp-opt" aria-pressed={chiamata} onClick={() => setChiamata(!chiamata)}>
-                  <i className="lp-box" aria-hidden="true" />
-                  <div><b>Sì, fissiamo una chiamata</b><span>Proponi tu quando. L'orario vale quando te lo confermo io.</span></div>
-                </button>
-              </div>
+              <h2 className="lp-q">Quando posso chiamarti?</h2>
+              <p className="lp-hint">Prima una chiamata breve per capire il progetto, poi ci vediamo dal vivo. L'orario vale quando te lo confermo io.</p>
               {chiamata && (
                 <div style={{ marginTop: 14 }}>
                   {fasce.map((x, i) => (

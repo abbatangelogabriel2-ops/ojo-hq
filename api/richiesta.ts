@@ -87,7 +87,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse, i
   const { data: saved, error: e2 } = await db.from("requests").insert(row).select("id").single();
   if (e2 || !saved) return res.status(503).json({ errore: "Non sono riuscito a salvare la richiesta. Riprova tra poco." });
   try {
-    const sent = await notifyAdmins(db, { title: "Nuova richiesta dalla pagina", body: `${row.name}${row.wants_call ? " vuole fissare una chiamata" : ""}`.slice(0, 120), url: "./#/richieste", tag: "richiesta" });
+    // La notifica dice subito che cosa serve e quando propone la chiamata.
+    const nomi = cfg.prodotti.filter((p: { id: string }) => row.products.includes(p.id)).map((p: { nome: string }) => p.nome).join(", ");
+    const ore: Record<string, string> = { mattina: "mattina 9–12", pranzo: "pranzo 12–14", pomeriggio: "pomeriggio 14–18", sera: "sera 18–21" };
+    const quando = row.slots[0] ? ` Chiamata: ${row.slots[0].giorno.split("-").reverse().slice(0, 2).join("/")} ${ore[row.slots[0].fascia] ?? ""}.` : "";
+    const sent = await notifyAdmins(db, { title: `Richiesta: ${row.name}`.slice(0, 60), body: `${nomi || "Da capire insieme"}.${quando}`.slice(0, 160), url: "./#/richieste", tag: "richiesta" });
     if (sent) await db.from("requests").update({ notified: true }).eq("id", saved.id);
   } catch { /* la richiesta è salvata: l'avviso parte con il promemoria orario */ }
   return res.status(200).json({ ok: true });
