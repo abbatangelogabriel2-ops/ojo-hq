@@ -49,3 +49,11 @@ Le prove automatiche coprono: regole del database prima e dopo la correzione (19
 - **Squadra interna.** Risponde solo all'admin, con il suo accesso all'app. Ogni agente ha i suoi strumenti e basta; i dati che scrive passano gli stessi controlli del collegamento a Claude. Ha un tetto di 200 domande al giorno.
 - **Riquadri.** Solo la pagina `/agente/` può essere mostrata dentro un altro sito (serve per il pulsante nel sito del cliente). REGIA, RADAR e il resto no.
 - **Prove.** Database 34, funzioni 39, giro del mattino 13, browser 51 (pagina pubblica, pulsante dentro un sito finto, testo con codice dentro mostrato come testo).
+
+## Pagina per i clienti (aggiunta il 13 dicembre)
+- **Spenta finché non la accendi** con nome ed email; chiusa se mancano le chiavi.
+- **Il server ricontrolla tutto.** Tiene solo i campi previsti, scarta il resto e salva sempre come «nuova»: dal browser non si può segnare una richiesta come confermata né collegarla a un cliente.
+- **Tetti.** 5 richieste al giorno per visitatore, 300 in tutto. Due trappole fermano i programmi automatici senza dirglielo.
+- **Un appuntamento nasce solo dalla tua conferma** in REGIA.
+- **Calendario.** Si apre solo con una chiave di 64 caratteri creata da te; rigenerandola, la vecchia smette di valere.
+- **Prove.** Database 16, funzioni 20, browser 37.

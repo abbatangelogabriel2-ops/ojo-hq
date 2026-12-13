@@ -45,6 +45,8 @@ const [clients, tx, rec, tasks, events, sets, radar, leads, agents, usage, subs,
   q(db.from("push_subscriptions").select("endpoint").limit(5)),
   q(db.from("profiles").select("role")),
 ]);
+// Le richieste dalla pagina pubblica: se la tabella non c'è ancora, si va avanti senza.
+const reqs = (await db.from("requests").select("name,business,contact,wants_call").eq("status", "nuova").order("created_at", { ascending: false }).limit(20)).data ?? [];
 const S = Object.fromEntries(sets.map((r) => [r.key, r.value]));
 const reports = [];
 
@@ -112,15 +114,16 @@ const stuck = clients.filter((c) => ["contattato", "preventivo"].includes(c.stag
   const parts = [];
   // I messaggi lasciati dal pubblico si mostrano così come sono e non passano mai dal modello.
   if (leads.length) parts.push(`Nuovi contatti dagli agenti (${leads.length}):`, ...leads.slice(0, 8).map((l) => `• ${cut(l.name, 60)} — ${cut(l.contact, 80)} (${agentName(l.agent_id)}): ${cut(l.message, 240)}`));
+  if (reqs.length) parts.push(`Richieste nuove dalla pagina (${reqs.length}):`, ...reqs.slice(0, 8).map((r) => `• ${cut(r.name, 60)}${r.business ? " (" + cut(r.business, 60) + ")" : ""} — ${cut(r.contact, 80)}${r.wants_call ? ", vuole una chiamata" : ""}`));
   if (stuck.length) parts.push("Da risentire:", ...stuck.map((c) => `• ${cut(c.name, 60)}${c.business ? " (" + cut(c.business, 60) + ")" : ""}: fermo da ${days(c.updated_at)} giorni${c.next_step ? ". Prossimo passo: " + cut(c.next_step, 140) : ""}`));
   if (stuck.length) {
     const drafts = await think(
-      "Scrivi messaggi brevi che Gabriel, creator di video per attività in Valtellina, manderà di persona su WhatsApp o Instagram a potenziali clienti fermi. Regole: dai del tu; al massimo tre frasi; apri con un motivo nuovo e concreto per riscrivere (un'idea per la loro attività), mai «volevo solo sapere se»; una sola domanda alla fine, facile da rispondere; nessuna pressione, nessuno sconto, nessuna promessa di risultati. Un messaggio per riga, nel formato «Nome: messaggio». Niente altro.",
+      GUARD + " Scrivi messaggi brevi che Gabriel, creator di video per attività in Valtellina, manderà di persona su WhatsApp o Instagram a potenziali clienti fermi. Regole: dai del tu; al massimo tre frasi; apri con un motivo nuovo e concreto per riscrivere (un'idea per la loro attività), mai «volevo solo sapere se»; una sola domanda alla fine, facile da rispondere; nessuna pressione, nessuno sconto, nessuna promessa di risultati. Un messaggio per riga, nel formato «Nome: messaggio». Niente altro.",
       stuck.slice(0, 4).map((c) => `${cut(c.name, 60)} — attività: ${cut(c.business, 80) || "non indicata"}; fase: ${c.stage}; fermo da ${days(c.updated_at)} giorni; prossimo passo segnato: ${cut(c.next_step, 140) || "nessuno"}`).join("\n"), 600);
     if (drafts) parts.push("Messaggi pronti (rileggili prima di mandarli):", drafts);
   }
   if (!parts.length) parts.push("Nessuno da risentire oggi e nessun contatto nuovo. Buon momento per scrivere a tre attività nuove.");
-  reports.push({ agent: "venditore", level: leads.length ? "attenzione" : "ok", title: leads.length ? (leads.length === 1 ? "1 contatto nuovo da un agente" : `${leads.length} contatti nuovi dagli agenti`) : stuck.length ? `${stuck.length} da risentire oggi` : "Nessuno da risentire", body: parts.join("\n") });
+  reports.push({ agent: "venditore", level: leads.length || reqs.length ? "attenzione" : "ok", title: reqs.length ? (reqs.length === 1 ? "1 richiesta nuova dalla pagina" : `${reqs.length} richieste nuove dalla pagina`) : leads.length ? (leads.length === 1 ? "1 contatto nuovo da un agente" : `${leads.length} contatti nuovi dagli agenti`) : stuck.length ? `${stuck.length} da risentire oggi` : "Nessuno da risentire", body: parts.join("\n") });
 }
 
 // ───── Regista: la cosa di oggi ─────
@@ -137,13 +140,14 @@ const stuck = clients.filter((c) => ["contattato", "preventivo"].includes(c.stag
     video: reports.find((r) => r.agent === "analista").title,
     da_risentire: stuck.map((c) => cut(c.name, 60)),
     contatti_nuovi_dagli_agenti: leads.length,
+    richieste_nuove_dalla_pagina: reqs.length,
     avvisi_del_custode: reports.find((r) => r.agent === "custode").level === "attenzione" ? reports.find((r) => r.agent === "custode").title : null,
   };
   let text = await think(
     `Sei il regista della giornata di Gabriel: 22 anni, pizzaiolo a tempo pieno, crea video e agenti AI per attività della Valtellina e vuole arrivare a vivere solo di questo. Ha poche ore al giorno: scegli tu. ${GUARD}\nRispondi in italiano, al massimo 90 parole, con esattamente queste righe:\nLA COSA DI OGGI: una sola azione concreta, fattibile oggi, quella che avvicina di più a un cliente nuovo o a un video migliore del precedente.\nPOI: al massimo due azioni brevi, in ordine.\nOCCHIO A: una riga solo se c'è un rischio o una scadenza; altrimenti ometti la riga.\nUsa solo i dati che ricevi. Nessuna promessa di numeri.`,
     `<dati>\n${JSON.stringify(data, null, 1)}\n</dati>\n<titolo_di_radar_dal_web>${cut(radar[0]?.headline, 200)}</titolo_di_radar_dal_web>`, 350);
   if (!/LA COSA DI OGGI/i.test(text)) {
-    const first = leads.length ? (leads.length === 1 ? "Rispondi al contatto arrivato da un agente (REGIA → Agenti dei clienti)." : `Rispondi ai ${leads.length} contatti arrivati dagli agenti (REGIA → Agenti dei clienti).`) : todo[0] ?? (tasks[0] ? `Porta avanti «${cut(tasks[0].title, 90)}» (entro ${tasks[0].due}).` : stuck[0] ? `Riscrivi a ${cut(stuck[0].name, 60)}.` : "Scrivi a tre attività nuove della valle.");
+    const first = reqs.length ? (reqs.length === 1 ? "Rispondi alla richiesta arrivata dalla pagina (REGIA → Richieste)." : `Rispondi alle ${reqs.length} richieste arrivate dalla pagina (REGIA → Richieste).`) : leads.length ? (leads.length === 1 ? "Rispondi al contatto arrivato da un agente (REGIA → Agenti dei clienti)." : `Rispondi ai ${leads.length} contatti arrivati dagli agenti (REGIA → Agenti dei clienti).`) : todo[0] ?? (tasks[0] ? `Porta avanti «${cut(tasks[0].title, 90)}» (entro ${tasks[0].due}).` : stuck[0] ? `Riscrivi a ${cut(stuck[0].name, 60)}.` : "Scrivi a tre attività nuove della valle.");
     text = `LA COSA DI OGGI: ${first}` + (stuck.length ? `\nPOI: risenti ${stuck.slice(0, 2).map((c) => cut(c.name, 40)).join(" e ")}.` : "");
   }
   const title = cut(text.match(/LA COSA DI OGGI:\s*(.+)/i)?.[1] ?? text, 180);

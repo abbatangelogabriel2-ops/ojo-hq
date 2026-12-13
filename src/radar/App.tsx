@@ -58,7 +58,7 @@ function Today() {
       {rep ? (
         <div className="card hl">
           <div className="t-label">Report del giorno</div>
-          <div style={{ fontFamily: "'Archivo Black'", fontSize: 22, margin: "8px 0" }}>{rep.headline}</div>
+          <div className="t-title" style={{ fontSize: 22, margin: "8px 0" }}>{rep.headline}</div>
           <div className="prose small">{rep.summary}</div>
           {rep.date !== today() && <p className="small" style={{ color: "var(--amber)" }}>Il report di oggi arriva alle 13.</p>}
         </div>
@@ -148,7 +148,7 @@ function Lessons() {
       {(rows as Row[]).map((l) => (
         <div className="card" key={l.id}>
           <div className="small mute">{fmtDay(l.date)}</div>
-          <div style={{ fontFamily: "'Archivo Black'", fontSize: 19, margin: "6px 0" }}>{l.title}</div>
+          <div className="t-title" style={{ fontSize: 19, margin: "6px 0" }}>{l.title}</div>
           <p className="prose">{l.body}</p>
           {l.method_update && (
             <div className="card" style={{ background: "var(--bg)" }}>

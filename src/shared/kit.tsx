@@ -3,7 +3,7 @@ import { db, DEMO, onChange, supabase, type ListOpts, type Row } from "./db";
 
 // ───── formati ─────
 export const eur = (n: number, dec = 0) =>
-  new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: dec, minimumFractionDigits: dec }).format(n || 0);
+  new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: dec, minimumFractionDigits: dec, useGrouping: "always" } as unknown as Intl.NumberFormatOptions).format(n || 0);
 // Data e mese del telefono (ora locale): con toISOString dopo mezzanotte risultava ancora "ieri".
 const p2 = (n: number) => String(n).padStart(2, "0");
 export const ymd = (d: Date) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;

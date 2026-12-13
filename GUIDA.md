@@ -99,3 +99,16 @@ Limiti e costi: ogni agente ha un tetto di messaggi al giorno (150, lo cambi tu)
 Prima di darlo a un cliente vero: fagli firmare l'allegato «agente AI» dell'accordo e fatti dare il link alla sua informativa privacy (c'è il campo apposta nella scheda dell'agente).
 
 Database: le tabelle degli agenti sono in `supabase/agenti-2026-12-13.sql` (già dentro `schema.sql` per chi parte da zero).
+
+## La pagina per i clienti («Che cosa ti serve?»)
+È la pagina iniziale del sito: il link da mettere in bio. Chi la apre tocca che cosa gli serve, scrive due righe, lascia nome e contatto e può proporre una chiamata.
+
+- **Accenderla**: REGIA → Altro → Richieste dalla pagina → Pagina pubblica. Servono il tuo nome con partita IVA e un'email (compaiono nella spiegazione sull'uso dei dati); senza, resta spenta e mostra solo il rimando a Instagram. Lì cambi anche le voci («Nome | descrizione», una per riga).
+- **Le richieste** arrivano in REGIA → Richieste e in cima alla pagina Oggi. Un appuntamento esiste solo quando tocchi **Conferma la chiamata**: va in agenda, la persona finisce tra i clienti e si apre WhatsApp (o la mail) con la conferma già scritta, da mandare dal tuo numero.
+- **Avvisi**: se su Vercel ci sono anche `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT` la notifica parte subito; altrimenti arriva con il promemoria orario di GitHub.
+- **Calendario del telefono**: nella stessa scheda, «Crea il collegamento» e poi «Abbonati da questo telefono». Chi ha quel link vede l'agenda: se lo perdi, «Rigenera».
+- **Chiavi**: basta `SUPABASE_SERVICE_ROLE_KEY` su Vercel (qui la chiave di Claude non serve). Tabelle: `supabase/richieste-2026-12-13.sql`.
+- Il testo sull'uso dei dati è una base: fallo leggere a chi ti segue per la parte legale.
+
+## Grafica
+Lo stile è in `src/shared/ui.css`, uguale per REGIA, RADAR e pagine pubbliche. Tre regole: il venom compare una volta per schermata (l'azione o il numero che conta); i titoli sono Archivo largo e nero, il resto Archivo normale; l'unica decorazione è il retino in alto a destra. I colori hanno un nome all'inizio del file: grafite e i suoi piani, osso per il testo, venom con la sua versione tenue per gli elenchi.

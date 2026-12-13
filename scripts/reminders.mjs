@@ -55,4 +55,11 @@ if (now.hour === 8) {
     await push(db, { title: "La tua settimana", body: `Scorsa: +${eur(inc)} / −${eur(out)}. Questa: ${count ?? 0} appuntamenti. Lavori consegnati in tutto: ${delivered ?? 0}.`, url: "./#/", tag: "week" }, { app: "regia" });
   }
 }
-console.log(`Promemoria: ${evs?.length ?? 0} appuntamenti avvisati.`);
+// Richieste dalla pagina pubblica non ancora segnalate (quando l'avviso immediato non è partito).
+// Il nome lo ha scritto chi ha compilato la pagina: si mostra come testo, tagliato.
+const { data: nuove, error: errR } = await db.from("requests").select("id,name").eq("notified", false).eq("status", "nuova").limit(10);
+if (!errR && nuove?.length) {
+  const sent = await push(db, { title: nuove.length === 1 ? "Nuova richiesta dalla pagina" : `${nuove.length} richieste nuove dalla pagina`, body: nuove.map((x) => String(x.name).slice(0, 40)).join(", ").slice(0, 120), url: "./#/richieste", tag: "richiesta" }, { app: "regia" });
+  if (sent) await db.from("requests").update({ notified: true }).in("id", nuove.map((x) => x.id));
+}
+console.log(`Promemoria: ${evs?.length ?? 0} appuntamenti avvisati, ${nuove?.length ?? 0} richieste nuove.`);

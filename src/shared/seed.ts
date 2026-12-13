@@ -11,6 +11,10 @@ const month = d(0).slice(0, 7);
 
 export function seed() {
   return {
+    requests: [
+      { id: "rq-1", name: "Giulia (esempio)", business: "Agriturismo", contact: "+393330001122", products: ["video-mese", "agente"], message: "Abbiamo riaperto da poco e vorremmo farci conoscere.", wants_call: true, slots: [{ giorno: d(2), fascia: "pomeriggio" }, { giorno: d(3), fascia: "mattina" }], status: "nuova", created_at: at(0, 9, 10) },
+      { id: "rq-2", name: "Marco (esempio)", business: null, contact: "marco@example.com", products: ["spot"], message: "Mi serve uno spot per l'apertura di marzo.", wants_call: false, slots: [], status: "chiusa", created_at: at(-3, 18) },
+    ],
     agents: [
       { id: "ag-1", slug: "rifugio-esempio", name: "Rifugio Esempio", active: true, daily_limit: 150, created_at: at(-5, 10), config: { descrizione: "Rifugio di esempio a 1.900 metri, aperto tutto l'anno.", orari: "Tutti i giorni dalle 8 alle 22. Cucina 12–14:30 e 19–21.", servizi: "Mezza pensione 75 € a persona. Pranzo alla carta 18–30 €.", telefono: "+39 000 000000", saluto: "Ciao! Sono l'assistente del Rifugio Esempio. Cosa ti serve sapere?", suggerimenti: ["Siete aperti domani?", "Quanto costa la mezza pensione?"] } },
     ],
@@ -104,6 +108,6 @@ export function seed() {
         messages: [{ title: "Primo contatto (esempio)", text: "Ciao, ho visto la vostra pagina. Ho un'idea per voi: posso mandarvela?" }],
         starter: { clients: [], recurring: [] },
       },
-    }],
+    }, { key: "landing", value: { attiva: true, titolare: "Nome Cognome (esempio)", email: "esempio@example.com", chiamate: true } }],
   };
 }
