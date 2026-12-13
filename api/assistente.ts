@@ -3,6 +3,8 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { ask, cleanChat, readBody, ready, service, textOf, type Msg } from "./_ai.js";
 import { SAPERE } from "./_sapere.js";
+import { notifyAdmins } from "./_push.js";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Db = ReturnType<typeof service>;
 const MODEL = () => process.env.ASSISTENTE_MODEL || "claude-haiku-5-5";
@@ -33,7 +35,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse, i
   if (p?.role !== "admin" && p?.role !== "collab") return res.status(403).json({ errore: "accesso" });
 
   let messages: Msg[];
-  try { messages = cleanChat(readBody(req)?.messaggi, { maxTurns: 21, maxChars: 1500, maxTotal: 16000 }); }
+  const body = (() => { try { return readBody(req); } catch { return {}; } })();
+  const convo = String(body?.chat ?? "");
+  if (!UUID.test(convo)) return res.status(400).json({ errore: "Messaggio non valido o troppo lungo." });
+  try { messages = cleanChat(body?.messaggi, { maxTurns: 21, maxChars: 1500, maxTotal: 16000 }); }
   catch { return res.status(400).json({ errore: "Messaggio non valido o troppo lungo." }); }
 
   const [a, t] = await Promise.all([db.rpc("rate_hit", { p_key: "ass:" + u.user.id, p_max: PER_PERSONA }), db.rpc("rate_hit", { p_key: "ass:tot", p_max: AL_GIORNO })]);
@@ -45,6 +50,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse, i
     const r = await (inject?.ask ?? ask)({ model: MODEL(), system: SYSTEM(nome), messages, max_tokens: 700 });
     const testo = textOf(r);
     if (!testo) return res.status(502).json({ errore: "Nessuna risposta: riprova." });
+    // Ogni risposta finisce nel registro che Gabriel rilegge. Senza registro, niente risposta.
+    const domanda = String(messages[messages.length - 1].content).slice(0, 1500);
+    const log = await db.from("assistant_log").insert({ convo, user_id: u.user.id, name: nome || null, question: domanda, answer: testo.slice(0, 8000) });
+    if (log.error) return res.status(503).json({ errore: "Il registro delle risposte non è ancora pronto: avvisa Gabriel." });
+    if (messages.length === 1 && p?.role !== "admin") {
+      try { await notifyAdmins(db, { title: `Assistente: domanda di ${nome || "un collaboratore"}`.slice(0, 60), body: domanda.replace(/\s+/g, " ").slice(0, 150), url: "./#/registro", tag: "assistente" }); } catch { /* la notifica non blocca la risposta */ }
+    }
     return res.status(200).json({ testo });
   } catch { return res.status(502).json({ errore: "L'assistente non risponde adesso: riprova tra poco." }); }
 }

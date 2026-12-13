@@ -119,6 +119,12 @@ button.card:active, a.card:active { transform: scale(.985); }
 
 .fab { position: fixed; right: max(20px, calc(50% - 260px)); bottom: calc(var(--safe-b) + 98px); width: 54px; height: 54px; border-radius: 18px; background: var(--venom); color: var(--venom-ink); border: 0; font-size: 27px; font-weight: 300; line-height: 1; display: grid; place-items: center; cursor: pointer; z-index: 40; box-shadow: 0 10px 26px -12px rgba(57, 255, 20, .8), 0 8px 20px -8px #000, inset 0 1px 0 rgba(255, 255, 255, .45); transition: transform .15s ease; }
 .fab:active { transform: scale(.94); }
+/* La bolla dell'assistente: nell'angolo opposto al +, scura con il bordo venom, si nota senza gridare. */
+.bolla { position: fixed; left: max(20px, calc(50% - 260px)); bottom: calc(var(--safe-b) + 98px); width: 54px; height: 54px; border-radius: 50%; background: var(--s3); color: var(--venom); border: 1.5px solid rgba(57, 255, 20, .55); display: grid; place-items: center; cursor: pointer; z-index: 40; box-shadow: 0 10px 26px -12px rgba(57, 255, 20, .55), 0 8px 20px -8px #000; transition: transform .15s ease; }
+.bolla:active { transform: scale(.94); }
+.bolla::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 1px solid rgba(57, 255, 20, .35); animation: bolla 2.8s ease-out 3; }
+@keyframes bolla { from { transform: scale(.9); opacity: 1; } to { transform: scale(1.35); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .bolla::after { animation: none; display: none; } }
 
 /* La barra in basso è una pillola di vetro sospesa. La scheda accesa ha la spia venom. */
 .tabs { position: fixed; left: 0; right: 0; bottom: 0; padding: 0 12px calc(var(--safe-b) + 10px); z-index: 30; pointer-events: none; }

@@ -10,7 +10,7 @@ import { AgentiClienti, BriefCard, Squadra } from "./agenti";
 import { Richieste, RichiesteCard } from "./richieste";
 import { Stato } from "./stato";
 import { Corsi, daVedere } from "./corsi";
-import { Assistente } from "./assistente";
+import { Assistente, Bolla, Registro } from "./assistente";
 import {
   ClientForm, CreditForm, EventForm, EVENT_KIND, GoalForm, InvoiceForm, RecurringForm, STAGES, TASK_KIND, TASK_STATUS, TaskForm, TxForm,
 } from "./forms";
@@ -102,6 +102,7 @@ function Shell({ admin }: { admin: boolean }) {
     case "stato": screen = <Stato />; break;
     case "corsi": screen = <Corsi admin={admin} />; break;
     case "assistente": screen = <Assistente admin={admin} />; break;
+    case "registro": screen = admin ? <Registro /> : <Assistente admin={false} />; break;
     case "altro":
       screen = p[1] === "obiettivi" ? <Goals /> : p[1] === "crediti" ? <Credits /> : p[1] === "fatture" ? <Invoices />
         : p[1] === "impostazioni" ? <Settings admin={admin} /> : <More admin={admin} />;
@@ -131,6 +132,7 @@ function Shell({ admin }: { admin: boolean }) {
         {screen}
       </main>
       <button className="fab" aria-label="Aggiungi" onClick={() => setQuick(true)}>+</button>
+      {section !== "/assistente" && <Bolla admin={admin} />}
       <Tabs items={tabs} active={section} />
       {quick && (
         <Sheet title="Aggiungi" onClose={() => setQuick(false)}>
@@ -536,8 +538,8 @@ function Work() {
 // ───────── Altro ─────────
 function More({ admin }: { admin: boolean }) {
   const items = admin
-    ? [["../stato", "Stato del sistema: cosa è acceso"], ["../richieste", "Richieste dalla pagina"], ["../corsi", "Corsi e aggiornamenti per chi collabora"], ["../assistente", "Chiedi all'assistente"], ["../squadra", "Squadra di agenti"], ["../agenti", "Agenti dei clienti"], ["../rotta", "Rotta verso il traguardo"], ["../piano", "Piano settimana per settimana"], ["../messaggi", "Listino e messaggi pronti"], ["../video", "Numeri dei video"], ["obiettivi", "Obiettivi del mese"], ["crediti", "Crediti AI"], ["fatture", "Fatture per il commercialista"], ["impostazioni", "Impostazioni"]]
-    : [["../assistente", "Chiedi all'assistente"], ["impostazioni", "Impostazioni"]];
+    ? [["../stato", "Stato del sistema: cosa è acceso"], ["../richieste", "Richieste dalla pagina"], ["../corsi", "Corsi e aggiornamenti per chi collabora"], ["../registro", "Registro dell'assistente: cosa ha risposto"], ["../squadra", "Squadra di agenti"], ["../agenti", "Agenti dei clienti"], ["../rotta", "Rotta verso il traguardo"], ["../piano", "Piano settimana per settimana"], ["../messaggi", "Listino e messaggi pronti"], ["../video", "Numeri dei video"], ["obiettivi", "Obiettivi del mese"], ["crediti", "Crediti AI"], ["fatture", "Fatture per il commercialista"], ["impostazioni", "Impostazioni"]]
+    : [["impostazioni", "Impostazioni"]];
   return (
     <>
       <div className="top"><div className="brand">Altro</div></div>

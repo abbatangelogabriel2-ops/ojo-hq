@@ -51,7 +51,6 @@ export function Corsi({ admin }: { admin: boolean }) {
       <div className="top">{admin ? <button className="btn sm" onClick={() => go("/altro")}>‹ Altro</button> : <span />}{admin && <button className="btn sm" onClick={() => setNuovo(true)}>+ Nuovo</button>}</div>
       <div className="brand">Corsi</div>
       <p className="small mute">{admin ? "Video, lezioni e aggiornamenti per chi lavora con te. Li vedono anche i collaboratori." : "Video e lezioni scelti da Gabriel. Parti dall'alto: sono in ordine."}{lista.length ? ` Visti ${lista.filter((r) => visti.includes(r.id!)).length} su ${lista.length}.` : ""}</p>
-      <button className="card" style={{ display: "block", width: "100%", textAlign: "left", marginTop: 12 }} onClick={() => go("/assistente")}><div className="title">Hai una domanda?</div><div className="sub">Chiedila all'assistente: risponde su come lavoriamo, su REGIA e sui video.</div></button>
       {err && <p className="small" style={{ color: "var(--amber)" }}>La tabella dei corsi non c'è ancora: va incollato il file SQL in Supabase.</p>}
       {aree.map((a) => (
         <div key={a}>
