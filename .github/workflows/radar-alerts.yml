@@ -3,13 +3,19 @@ on:
   schedule:
     - cron: "5 7-21/3 * * *"   # ogni 3 ore di giorno
   workflow_dispatch:
+# Il lavoro legge solo il codice: non può scrivere nel repository.
+permissions:
+  contents: read
+concurrency:
+  group: alerts
+  cancel-in-progress: false
 jobs:
   alerts:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22, cache: npm }
       - run: npm ci --omit=dev
       - run: node scripts/radar-alerts.mjs

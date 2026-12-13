@@ -130,8 +130,8 @@ export function ClientForm({ initial, onClose }: { initial?: Row; onClose: () =>
   return (
     <Sheet title={initial ? "Modifica cliente" : "Nuovo cliente"} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); persist("clients", initial, { ...r, monthly_value: r.monthly_value === "" || r.monthly_value == null ? null : num(r.monthly_value) }, onClose, "Cliente salvato"); }}>
-        <Field label="Nome"><input className="input" placeholder="Es. Gaia Martinelli" value={r.name} onChange={(e) => set("name", e.target.value)} required autoFocus /></Field>
-        <Field label="Attività"><input className="input" placeholder="Es. Vivai Martinelli, Traona" value={r.business ?? ""} onChange={(e) => set("business", e.target.value)} /></Field>
+        <Field label="Nome"><input className="input" placeholder="Es. Sara Bianchi" value={r.name} onChange={(e) => set("name", e.target.value)} required autoFocus /></Field>
+        <Field label="Attività"><input className="input" placeholder="Es. Vivaio Bianchi, Sondrio" value={r.business ?? ""} onChange={(e) => set("business", e.target.value)} /></Field>
         <Field label="Fase"><div className="chips">{STAGES.map(([v, l]) => <button type="button" key={v} className={"chip" + (r.stage === v ? " on" : "")} onClick={() => set("stage", v)}>{l}</button>)}</div></Field>
         <div className="grid2">
           <Field label="Telefono"><input className="input" type="tel" value={r.phone ?? ""} onChange={(e) => set("phone", e.target.value)} /></Field>

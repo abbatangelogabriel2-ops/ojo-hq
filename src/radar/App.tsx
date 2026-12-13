@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { currentRole, db, DEMO, supabase, type Row } from "../shared/db";
 import {
-  DemoBanner, enablePush, faceId, FaceIdGate, fmtDay, go, icons, Login, Sheet, Tabs, toast, Toaster, today, useList, useRoute, useSession, Vote,
+  DemoBanner, enablePush, faceId, FaceIdGate, fmtDay, go, icons, Login, Sheet, Tabs, toast, Toaster, today, useList, useRoute, useSession, Vote, ExtLink, handle,
 } from "../shared/kit";
 
 export const NICHES: Record<string, string> = {
@@ -17,7 +17,7 @@ export default function App() {
   useEffect(() => { if (session === "in") currentRole().then(setRole); }, [session]);
   if (session === "loading" || (session === "in" && !role)) return <div className="login mute">…</div>;
   if (session === "out") return <Login app="RADAR" />;
-  if (role !== "admin") return <div className="login"><p className="mute">RADAR è solo per Gabriel.</p></div>;
+  if (role !== "admin") return <div className="login"><p className="mute">RADAR è solo per Gabriel.</p><button className="btn mt" onClick={() => supabase?.auth.signOut()}>Esci</button></div>;
   return <FaceIdGate><Shell /></FaceIdGate>;
 }
 
@@ -82,7 +82,7 @@ function Today() {
           <span className="pill v">{NICHES[sel.niche]} · calore {sel.heat}</span>
           {sel.why && <><div className="t-label mt">Perché sale</div><p className="prose">{sel.why}</p></>}
           {sel.how_to_use && <><div className="t-label">Come usarlo</div><p className="prose">{sel.how_to_use}</p></>}
-          {(sel.links ?? []).length > 0 && <><div className="t-label">Fonti</div>{sel.links.map((l: any, i: number) => <p key={i} className="small"><a href={l.url ?? l} target="_blank" rel="noreferrer">{l.title ?? l.url ?? l}</a></p>)}</>}
+          {(sel.links ?? []).length > 0 && <><div className="t-label">Fonti</div>{sel.links.map((l: any, i: number) => <p key={i} className="small"><ExtLink url={l?.url ?? l}>{String(l?.title ?? l?.url ?? l)}</ExtLink></p>)}</>}
           <div className="flex between mt"><span className="mute small">Ti serve?</span>
             <Vote value={sel.vote} onVote={async (v) => { await db.update("trends", sel.id!, { vote: v }); setSel({ ...sel, vote: v }); toast("Grazie, RADAR impara"); }} /></div>
         </Sheet>
@@ -182,7 +182,7 @@ function Alerts() {
           <div className="small mute">{new Date(a.created_at).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}{a.niche ? " · " + NICHES[a.niche] : ""}</div>
           <div style={{ fontWeight: 600, margin: "6px 0" }}>{a.title}</div>
           {a.body && <p className="prose small" style={{ margin: 0 }}>{a.body}</p>}
-          {(a.links ?? []).map((l: any, i: number) => <p key={i} className="small"><a href={l.url ?? l} target="_blank" rel="noreferrer">{l.title ?? l.url ?? l}</a></p>)}
+          {(a.links ?? []).map((l: any, i: number) => <p key={i} className="small"><ExtLink url={l?.url ?? l}>{String(l?.title ?? l?.url ?? l)}</ExtLink></p>)}
         </div>
       ))}
     </>
@@ -206,7 +206,7 @@ function Sources() {
       <div className="t-h2">Account che studia</div>
       <div className="rows">
         {acc.length ? (acc as Row[]).map((a) => (
-          <a key={a.id} className="row" href={a.platform === "instagram" ? `https://instagram.com/${a.handle.replace("@", "")}` : a.platform === "tiktok" ? `https://tiktok.com/@${a.handle.replace("@", "")}` : "#"} target="_blank" rel="noreferrer">
+          <a key={a.id} className="row" href={a.platform === "instagram" ? `https://instagram.com/${handle(a.handle)}` : a.platform === "tiktok" ? `https://tiktok.com/@${handle(a.handle)}` : a.platform === "youtube" ? `https://youtube.com/@${handle(a.handle)}` : "#"} target="_blank" rel="noopener noreferrer">
             <div className="grow"><div className="title">{a.handle}</div><div className="sub">{[a.platform, a.niche && NICHES[a.niche], a.why].filter(Boolean).join(" · ")}</div></div>
           </a>
         )) : <div className="empty">Li trova RADAR da solo, report dopo report.</div>}

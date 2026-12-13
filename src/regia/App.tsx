@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { currentRole, db, DEMO, supabase, type Row } from "../shared/db";
 import {
   DemoBanner, enablePush, eur, faceId, FaceIdGate, fmtDay, fmtTime, go, icons, Login, monthEnd, Sheet, shiftMonth, Tabs, thisMonth, toast, Toaster,
-  today, useList, useRoute, useSession, ymd,
+  today, useList, useRoute, useSession, ymd, handle, mailHref, telHref, waHref,
 } from "../shared/kit";
 import { daysSince, Messaggi, Piano, Rotta, RottaCard, toCall } from "./rotta";
 import {
@@ -35,11 +35,18 @@ async function runRecurring() {
 
 export default function App() {
   const session = useSession();
-  const [role, setRole] = useState<"admin" | "collab" | null>(DEMO ? "admin" : null);
+  const [role, setRole] = useState<"admin" | "collab" | "in_attesa" | null>(DEMO ? "admin" : null);
   useEffect(() => { if (session === "in") currentRole().then(setRole); }, [session]);
   useEffect(() => { if (role === "admin") runRecurring().catch(() => {}); }, [role]);
   if (session === "loading" || (session === "in" && !role)) return <div className="login mute">…</div>;
   if (session === "out") return <Login app="REGIA" />;
+  // Chi ha un account ma non è stato invitato non vede niente (e il database gli risponde vuoto comunque).
+  if (role !== "admin" && role !== "collab") return (
+    <div className="login">
+      <p className="mute">Questo account non ha accesso a REGIA.</p>
+      <button className="btn mt" onClick={() => supabase?.auth.signOut()}>Esci</button>
+    </div>
+  );
   return <FaceIdGate><Shell admin={role === "admin"} /></FaceIdGate>;
 }
 
@@ -367,10 +374,10 @@ function ClientDetail({ id, admin }: { id: string; admin: boolean }) {
       <div className="card mt">
         {c.next_step && <p style={{ marginTop: 0 }}><span className="t-label">Prossimo passo</span><br />{c.next_step}</p>}
         <div className="flex wrap">
-          {c.phone && <a className="btn sm" href={"tel:" + c.phone}>Chiama</a>}
-          {c.phone && <a className="btn sm" href={"https://wa.me/" + c.phone.replace(/\D/g, "")} target="_blank" rel="noreferrer">WhatsApp</a>}
-          {c.email && <a className="btn sm" href={"mailto:" + c.email}>Email</a>}
-          {c.instagram && <a className="btn sm" href={"https://instagram.com/" + c.instagram.replace("@", "")} target="_blank" rel="noreferrer">Instagram</a>}
+          {c.phone && <a className="btn sm" href={telHref(c.phone)}>Chiama</a>}
+          {c.phone && <a className="btn sm" href={waHref(c.phone)} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
+          {c.email && <a className="btn sm" href={mailHref(c.email)}>Email</a>}
+          {c.instagram && <a className="btn sm" href={"https://instagram.com/" + handle(c.instagram)} target="_blank" rel="noopener noreferrer">Instagram</a>}
         </div>
         {["contattato", "preventivo"].includes(c.stage) && (
           <p className="small mute" style={{ marginBottom: 0 }}>

@@ -1,5 +1,5 @@
 // RADAR: report del giorno. Parte da solo verso le 12:20 (ora di Roma), pronto entro le 13.
-import { apify, claude, extractJson, googleTrends, instagramOwn, push, reddit, rome, sb, youtubeShorts } from "./lib.mjs";
+import { apify, claude, extractJson, googleTrends, instagramOwn, push, reddit, rome, sb, youtubeShorts, GUARD, safeLinks } from "./lib.mjs";
 
 const force = process.argv.includes("--force") || process.env.FORCE === "true";
 const db = sb();
@@ -81,13 +81,13 @@ Usa la ricerca web per verificare e completare (Italia e estero, Instagram, TikT
  "headline": "una frase: la cosa più importante di oggi",
  "summary": "5-8 righe: cosa sta succedendo e cosa deve fare Gabriel oggi",
  "trends": [ {"niche":"ai_creator|attivita_locali|meme_magliette|marketing","title":"...","why":"perché sale, con numeri se ci sono","how_to_use":"come lo usa Gabriel o un suo cliente","heat":0-100,"region":"IT|US|GLOBAL","links":[{"title":"...","url":"https://..."}]} ],  // 8-12 in totale, almeno 2 per nicchia
- "ideas": [ {"client_name":"nome esatto del cliente oppure null se è per @gab.riel.it o per le magliette","for_whom":"Vivai Martinelli | @gab.riel.it | Magliette ...","title":"...","hook":"la frase/immagine del primo secondo","format":"Reel 20s | Carosello 6 slide | Storia | Maglietta","script":"scaletta in 4-6 righe","trend_index":0} ],  // 1-2 per ogni cliente attivo, 2 per @gab.riel.it, 1-3 frasi per magliette
+ "ideas": [ {"client_name":"nome esatto del cliente oppure null se è per @gab.riel.it o per le magliette","for_whom":"nome dell'attività o del profilo","title":"...","hook":"la frase/immagine del primo secondo","format":"Reel 20s | Carosello 6 slide | Storia | Maglietta","script":"scaletta in 4-6 righe","trend_index":0} ],  // 1-2 per ogni cliente attivo, 2 per @gab.riel.it, 1-3 frasi per magliette
  "lesson": {"title":"...","body":"una lezione concreta di strategia, psicologia o tecnica video, 6-10 righe","method_update":"una regola nuova da aggiungere a uno dei suoi metodi (scrivi a quale) oppure null"},
  "watch_accounts": [ {"platform":"instagram|tiktok|youtube","handle":"@...","niche":"...","why":"..."} ],  // 0-3 account nuovi da studiare, non già seguiti
  "alert": null oppure {"title":"...","body":"..."}  // solo se qualcosa sta esplodendo e va sfruttato oggi
 }`;
 
-const { text, eur, citations } = await claude({ system, prompt, searches: 8, maxTokens: 12000 });
+const { text, eur, citations } = await claude({ system: GUARD + system, prompt, searches: 8, maxTokens: 12000 });
 const out = extractJson(text);
 
 // ───── salvataggio ─────
@@ -95,7 +95,7 @@ const trendIds = [];
 for (const t of out.trends ?? []) {
   const { data, error } = await db.from("trends").insert({
     date: now.date, niche: ["ai_creator", "attivita_locali", "meme_magliette", "marketing"].includes(t.niche) ? t.niche : "marketing",
-    title: t.title, why: t.why, how_to_use: t.how_to_use, heat: Math.max(0, Math.min(100, Math.round(Number(t.heat) || 50))), region: t.region ?? "IT", links: t.links ?? [],
+    title: t.title, why: t.why, how_to_use: t.how_to_use, heat: Math.max(0, Math.min(100, Math.round(Number(t.heat) || 50))), region: t.region ?? "IT", links: safeLinks(t.links),
   }).select("id").single();
   if (error) console.log("trend", error.message);
   trendIds.push(data?.id ?? null);
@@ -112,7 +112,7 @@ if (out.lesson?.title) await db.from("lessons").insert({ date: now.date, title: 
 for (const a of out.watch_accounts ?? []) {
   await db.from("watch_accounts").upsert({ platform: a.platform, handle: a.handle, niche: a.niche, why: a.why }, { onConflict: "platform,handle", ignoreDuplicates: true });
 }
-if (out.alert?.title) await db.from("alerts").insert({ title: out.alert.title, body: out.alert.body, links: citations.slice(0, 3) });
+if (out.alert?.title) await db.from("alerts").insert({ title: out.alert.title, body: out.alert.body, links: safeLinks(citations, 3) });
 
 await db.from("radar_reports").upsert({ date: now.date, headline: out.headline, summary: out.summary, sources: [...sources, "Ricerca web Claude"], raw: { counts: Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Array.isArray(v) ? v.length : 1])) }, cost_eur: eur });
 

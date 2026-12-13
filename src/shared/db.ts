@@ -123,10 +123,11 @@ export const db = {
 };
 
 // ───── Accesso ─────
-export async function currentRole(): Promise<"admin" | "collab" | null> {
+export async function currentRole(): Promise<"admin" | "collab" | "in_attesa" | null> {
   if (!supabase) return "admin";
   const { data: u } = await supabase.auth.getUser();
   if (!u.user) return null;
   const { data } = await supabase.from("profiles").select("role").eq("id", u.user.id).maybeSingle();
-  return (data?.role as any) ?? "collab";
+  const role = data?.role;
+  return role === "admin" || role === "collab" ? role : "in_attesa";
 }

@@ -39,6 +39,24 @@ export function useRoute() {
 }
 export const go = (p: string) => { location.hash = p; };
 
+// ───── Link sicuri ─────
+// Indirizzi e nomi arrivano dal database (anche da RADAR, che legge il web): nei link passano solo
+// http e https, mai "javascript:" o simili. Numeri, email e nomi profilo vengono ripuliti.
+export const safeUrl = (u: unknown): string | undefined => {
+  try { const x = new URL(String(u ?? "").trim()); return x.protocol === "https:" || x.protocol === "http:" ? x.href : undefined; }
+  catch { return undefined; }
+};
+export const handle = (s: unknown) => String(s ?? "").replace(/[^A-Za-z0-9._]/g, "").slice(0, 60);
+export const telHref = (s: unknown) => "tel:" + String(s ?? "").replace(/[^\d+]/g, "").slice(0, 20);
+export const waHref = (s: unknown) => "https://wa.me/" + String(s ?? "").replace(/\D/g, "").slice(0, 20);
+export const mailHref = (s: unknown) => "mailto:" + encodeURIComponent(String(s ?? "").trim().slice(0, 200)).replace(/%40/g, "@");
+/** Un link esterno: se l'indirizzo non è sicuro mostra solo il testo. */
+export function ExtLink({ url, children }: { url: unknown; children?: ReactNode }) {
+  const href = safeUrl(url);
+  const label = children ?? String(url ?? "");
+  return href ? <a href={href} target="_blank" rel="noopener noreferrer">{label}</a> : <span>{label}</span>;
+}
+
 // ───── dati che si aggiornano da soli ─────
 export function useList<T = Row>(table: string, opts: ListOpts = {}) {
   const key = JSON.stringify(opts);

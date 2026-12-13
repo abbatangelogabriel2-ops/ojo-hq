@@ -1,0 +1,40 @@
+# Sicurezza di REGIA e RADAR
+
+Controllo fatto il 13 dicembre 2026. Qui c'è cosa protegge cosa, cosa è stato corretto e i passi che può fare solo il proprietario.
+
+## Cosa protegge i dati
+
+- **Accesso.** Si entra solo con un account. Il database risponde in base al ruolo: l'admin vede tutto, un collaboratore solo clienti e agenda, chi è «in attesa» niente. Le regole stanno nel database, non nell'app: anche chi scrive al database saltando l'app riceve le stesse risposte.
+- **Inviti.** Un account nuovo diventa collaboratore solo se la sua email è stata invitata dall'admin. Tutti gli altri restano in attesa.
+- **Piano privato.** Settimane, listino, messaggi e dati di partenza non stanno nel codice. Si importano da un file e restano nel database, leggibili solo dall'admin. Il file viene controllato campo per campo prima di essere salvato.
+- **Link.** Indirizzi, numeri e nomi profilo che arrivano dal database (anche da RADAR, che legge il web) vengono ripuliti: nei link passano solo `http` e `https`.
+- **Pagine.** Il sito manda intestazioni che vietano codice esterno, l'inserimento in altre pagine e i collegamenti verso server diversi da Supabase (`vercel.json`).
+- **Collegamento a Claude** (`/api/mcp`). Serve una chiave di almeno 24 caratteri, altrimenti resta chiuso. Ogni dato in ingresso viene controllato (tipo, lunghezza, valori ammessi). Non esistono strumenti che cancellano. Se un nome corrisponde a più clienti, si ferma e chiede.
+- **RADAR.** Quello che legge in rete è trattato come informazione, non come ordine. I link che salva sono solo `https`.
+- **Motori automatici** (GitHub Actions). Possono solo leggere il codice. Le azioni usate sono fissate a una versione precisa.
+
+## Cosa è stato corretto il 13 dicembre
+
+1. Chi riusciva a creare un account diventava collaboratore e poteva leggere clienti e agenda. Ora resta in attesa.
+2. Nel codice c'erano nomi di clienti e cifre. Tolti: ora ci sono solo dati di esempio inventati.
+3. Un link scritto male nei dati (per esempio `javascript:`) poteva eseguire codice al clic. Ora viene mostrato come testo.
+4. Mancavano le intestazioni di sicurezza del sito. Aggiunte.
+5. Il collegamento a Claude accettava chiavi corte e dati non controllati. Corretto.
+
+## I passi che può fare solo il proprietario
+
+1. **Rendere privato il repository.** GitHub → Settings → in fondo, Change visibility → Make private. Finché è pubblico, la storia delle modifiche resta leggibile da tutti.
+2. **Aggiornare il database.** Supabase → SQL Editor → incolla tutto `supabase/sicurezza-2026-12-13.sql` → Run. In fondo compare l'elenco di chi ha accesso: devono esserci solo persone che conosci.
+3. **Chiudere le registrazioni.** Supabase → Authentication → Sign In / Providers → spegni «Allow new users to sign up». Per aggiungere un collaboratore: `insert into public.invites (email) values ('email@esempio.it');` e poi riaccendi le registrazioni per il tempo che serve.
+
+In più, quando colleghi Claude: su Vercel la variabile `MCP_KEY` deve avere almeno 24 caratteri a caso.
+
+## Limiti da conoscere
+
+- Il blocco con Face ID è una serratura sullo schermo del telefono, non la vera protezione: quella è l'accesso con l'account.
+- Un collaboratore vede le schede dei clienti per intero, compreso il valore al mese scritto nella scheda. Movimenti, fatture e Rotta restano solo dell'admin.
+- Chi ha la chiave del collegamento a Claude può leggere e scrivere i dati di REGIA. Non va incollata in chat, email o documenti.
+
+## Prove
+
+Le prove automatiche coprono: regole del database prima e dopo la correzione (19), collegamento a Claude (27), app nel browser con file ostili e link pericolosi (35).

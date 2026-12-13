@@ -52,10 +52,20 @@ Facoltativi (più dati per RADAR, anche dopo):
 ## 6. Collegare Claude
 claude.ai → **Impostazioni → Connettori → Aggiungi connettore personalizzato**.
 Indirizzo: `https://ojo-hq.vercel.app/api/mcp?key=` + la tua `MCP_KEY`.
-Poi in chat: «com'è andato il mese?», «aggiungi un appuntamento con Gaia venerdì alle 15», «cosa dice RADAR oggi?».
+Poi in chat: «com'è andato il mese?», «aggiungi un appuntamento con un cliente venerdì alle 15», «cosa dice RADAR oggi?».
 
 ## Costi
 - Supabase, Vercel, GitHub: 0 €.
 - RADAR con Claude: circa 0,15–0,50 € al giorno tra report e allarmi, quindi 5–15 € al mese.
 - Apify: 0 € finché resti nei 5 $ gratuiti. In tutto resti sotto i 50 € al mese.
 - Il costo di ogni report lo vedi in RADAR → Fonti, e i crediti Claude scendono da soli in REGIA → Crediti AI.
+
+## Il piano privato
+
+Settimane, listino, messaggi pronti e dati di partenza non stanno nel codice. Stanno in un file che hai solo tu (`piano-regia-privato.json`).
+REGIA → Altro → Piano → **Importa il mio piano** → scegli il file. Da quel momento resta nel tuo database e lo vedi solo tu.
+Per cambiarlo: modifica il file e importalo di nuovo.
+
+## Sicurezza
+
+Cosa protegge i dati e i tre passi che puoi fare solo tu sono in `SICUREZZA.md`.

@@ -8,7 +8,9 @@ self.addEventListener("push", (e) => {
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  const url = new URL(e.notification.data.url || "./", self.registration.scope).href;
+  // Si apre solo una pagina di questa app: un indirizzo esterno nella notifica viene ignorato.
+  let url = self.registration.scope;
+  try { const u = new URL((e.notification.data && e.notification.data.url) || "./", self.registration.scope); if (u.href.startsWith(self.registration.scope)) url = u.href; } catch { /* resta la pagina iniziale */ }
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => {
     for (const c of cs) if (c.url.startsWith(self.registration.scope)) { c.navigate(url); return c.focus(); }
     return self.clients.openWindow(url);

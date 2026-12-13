@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { db, onChange, type Row } from "../shared/db";
 import { eur, Field, go, num, Sheet, toast, today, useList } from "../shared/kit";
 import { rotta, ROTTA_DEFAULT, type RottaParams } from "../shared/rotta";
-import { MESSAGES, OFFERS, RULES, WEEKS } from "./piano";
+import { EMPTY_PLAN, MAX_PLAN_BYTES, parsePlan, safePlan, type PlanData } from "./piano";
 
 // ───── dati salvati per chiave ─────
 export function useSetting<T>(key: string, fallback: T): [T, (v: T) => Promise<void>] {
@@ -28,19 +28,63 @@ export function useRotta() {
   return { p, save, recurring, costs, active: active.length, topShare: recurring ? top / recurring : 0, r: rotta(recurring, costs, p) };
 }
 
-/** Mette in REGIA i dati di partenza (clienti e spese fisse) senza doppioni: un tocco invece di dieci minuti. */
-export async function loadStarter() {
+/** Il piano privato (settimane, listino, messaggi, dati di partenza): importato da file, salvato nel database. */
+export function usePlan(): [PlanData, (v: PlanData) => Promise<void>, boolean] {
+  const [st, setSt] = useState<{ plan: PlanData; ready: boolean }>({ plan: EMPTY_PLAN, ready: false });
+  useEffect(() => {
+    const load = () => db.getSetting<unknown>("piano_data", null)
+      .then((raw) => setSt({ plan: raw ? safePlan(raw) : EMPTY_PLAN, ready: true }))
+      .catch(() => setSt((x) => ({ ...x, ready: true })));
+    load();
+    return onChange(load) as any;
+  }, []);
+  return [st.plan, async (v: PlanData) => { setSt({ plan: v, ready: true }); await db.setSetting("piano_data", v); }, st.ready];
+}
+export const planEmpty = (p: PlanData) => !p.weeks.length && !p.offers.length && !p.messages.length && !p.starter.clients.length;
+
+/** Tasto che legge il file del piano, lo controlla campo per campo e lo salva. */
+export function ImportPlan({ label = "Importa il mio piano" }: { label?: string }) {
+  const [, setPlan] = usePlan();
+  const onFile = async (f?: File | null) => {
+    if (!f) return;
+    try {
+      if (f.size > MAX_PLAN_BYTES) throw new Error("File troppo grande.");
+      const plan = parsePlan(JSON.parse(await f.text()));
+      await setPlan(plan);
+      toast(`Piano importato: ${plan.weeks.length} settimane, ${plan.messages.length} messaggi`);
+    } catch (e: any) {
+      toast("Non importato. " + (e instanceof SyntaxError ? "Il file non è valido." : e?.message ?? ""));
+    }
+  };
+  return (
+    <label className="btn primary block mt" style={{ cursor: "pointer" }}>
+      {label}
+      <input type="file" accept="application/json,.json" style={{ display: "none" }} onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
+    </label>
+  );
+}
+
+function NoPlan() {
+  return (
+    <div className="card mt">
+      <b>Il tuo piano è privato</b>
+      <p className="small mute">Settimane, listino e messaggi non stanno nel codice dell'app. Stanno in un file che hai solo tu: importalo una volta e resta nel tuo database.</p>
+      <ImportPlan />
+    </div>
+  );
+}
+
+/** Mette in REGIA i dati di partenza del piano (clienti e spese fisse) senza doppioni. */
+export async function loadStarter(plan: PlanData) {
   const [clients, rec] = await Promise.all([db.list("clients"), db.list("recurring")]);
-  const has = (rows: Row[], needle: string) => rows.some((r) => `${r.name ?? ""} ${r.business ?? ""} ${r.note ?? ""}`.toLowerCase().includes(needle));
-  const C: [string, Row][] = [
-    ["martinelli", { name: "Gaia Martinelli", business: "Vivai Martinelli, Traona", stage: "attivo", monthly_value: 870, instagram: "@vivai_martinelli.traona", next_step: "A febbraio proporre il contratto annuale" }],
-    ["pentapack", { name: "Pentapack", business: "Castione Andevenno", stage: "attivo", monthly_value: 590, next_step: "Prova di 3 mesi da gennaio: raccogliere i numeri per il rinnovo" }],
-    ["andrea", { name: "Andrea", business: "Falegnameria", stage: "preventivo", monthly_value: 300, instagram: "@andrea_armanasco", next_step: "Messaggio di riattivazione: solo l'agente dei preventivi" }],
-  ];
-  const S: [string, number][] = [["Higgsfield", 414], ["Claude", 150], ["Fiscozen", 50]];
+  const text = (r: Row) => `${r.name ?? ""} ${r.business ?? ""} ${r.note ?? ""}`.toLowerCase();
+  const has = (rows: Row[], ...needles: (string | undefined)[]) =>
+    rows.some((r) => needles.some((n) => n && n.trim().length > 2 && text(r).includes(n.trim().toLowerCase())));
   let n = 0;
-  for (const [k, row] of C) if (!has(clients, k)) { await db.insert("clients", row); n++; }
-  for (const [note, amount] of S) if (!has(rec, note.toLowerCase())) { await db.insert("recurring", { kind: "spesa", amount, note, activity: "Studio", day_of_month: 5, active: true }); n++; }
+  for (const c of plan.starter.clients)
+    if (!has(clients, c.name, c.business?.split(",")[0])) { await db.insert("clients", { stage: "contattato", ...c }); n++; }
+  for (const r of plan.starter.recurring)
+    if (!has(rec, r.note)) { await db.insert("recurring", { kind: "spesa", amount: r.amount, note: r.note, activity: "Studio", day_of_month: 5, active: true }); n++; }
   return n;
 }
 
@@ -66,6 +110,7 @@ export function RottaCard() {
 export function Rotta() {
   const { p, save, recurring, costs, active, topShare, r } = useRotta();
   const [edit, setEdit] = useState(false);
+  const [plan, , planReady] = usePlan();
   const L = LIGHT[r.light];
   const extra = [p.office > 0 ? `ufficio ${eur(p.office)}` : "", p.saving > 0 ? `risparmio ${eur(p.saving)}` : "", "tasse"].filter(Boolean).join(", ");
   const goalLabel = `${eur(p.target)} per vivere, dopo ${extra}`;
@@ -94,11 +139,11 @@ export function Rotta() {
         <Line label="Senza pizzeria, senza ufficio" v={r.leftLight.net} need={r.leftLight.need} />
         <Line label={`Senza pizzeria, con ufficio da ${eur(p.office)}`} v={r.leftOffice.net} need={r.leftOffice.need} />
       </div>
-      {(costs === 0 || recurring === 0) && (
-        <button className="btn primary block mt" onClick={() => loadStarter().then((n) => toast(n ? `Aggiunte ${n} voci: controllale` : "C'era già tutto")).catch((e) => toast("Errore: " + (e.message ?? e)))}>
+      {(costs === 0 || recurring === 0) && (plan.starter.clients.length + plan.starter.recurring.length > 0 ? (
+        <button className="btn primary block mt" onClick={() => loadStarter(plan).then((n) => toast(n ? `Aggiunte ${n} voci: controllale` : "C'era già tutto")).catch((e) => toast("Errore: " + (e.message ?? e)))}>
           Carica i miei dati di partenza
         </button>
-      )}
+      ) : planReady && planEmpty(plan) ? <ImportPlan label="Importa il mio piano e i dati di partenza" /> : null)}
       {costs === 0 && <p className="small" style={{ color: "var(--amber)" }}>Non hai ancora voci fisse di spesa: aggiungile in Soldi (Higgsfield, Claude, Fiscozen), altrimenti la Rotta è troppo ottimista.</p>}
       {recurring === 0 && <p className="small" style={{ color: "var(--amber)" }}>Nessun cliente in fase «Attivo» con un valore al mese: mettili in Clienti.</p>}
       <p className="small mute">Conta solo i canoni dei clienti in fase «Attivo» e le voci fisse di spesa. Lo stipendio non è contato.</p>
@@ -154,10 +199,20 @@ function RottaForm({ p, onSave, onClose }: { p: RottaParams; onSave: (v: Partial
 // ───── Piano settimana per settimana ─────
 export function Piano() {
   const [done, setDone] = useSetting<string[]>("piano_done", []);
+  const [plan, , ready] = usePlan();
+  const WEEKS = plan.weeks, RULES = plan.rules;
   const t = today();
-  const current = WEEKS.find((w) => t >= w.from && t <= w.to) ?? (t < WEEKS[0].from ? WEEKS[0] : WEEKS[WEEKS.length - 1]);
-  const [openId, setOpenId] = useState(current.id);
-  const all = WEEKS.flatMap((w) => w.tasks).length;
+  const current = WEEKS.find((w) => t >= w.from && t <= w.to) ?? (WEEKS.length && t < WEEKS[0].from ? WEEKS[0] : WEEKS[WEEKS.length - 1]);
+  const [picked, setOpenId] = useState<string | null>(null);
+  const openId = picked ?? current?.id ?? "";
+  const all = Math.max(1, WEEKS.flatMap((w) => w.tasks).length);
+  if (!WEEKS.length) return (
+    <>
+      <div className="top"><button className="btn sm" onClick={() => go("/rotta")}>‹ Rotta</button></div>
+      <div className="brand">Piano</div>
+      {ready ? <NoPlan /> : <p className="mute mt">…</p>}
+    </>
+  );
   const toggle = (id: string) => setDone(done.includes(id) ? done.filter((x) => x !== id) : [...done, id]).catch((e) => toast("Errore: " + e.message));
   const day = (s: string) => new Date(s + "T12:00:00").toLocaleDateString("it-IT", { day: "numeric", month: "short" });
   return (
@@ -170,8 +225,8 @@ export function Piano() {
         const isOpen = openId === w.id;
         return (
           <div key={w.id} className="mt">
-            <button className="row" style={{ width: "100%", background: "var(--card)", borderRadius: 14, border: w.id === current.id ? "1px solid var(--venom)" : "1px solid var(--line)" }} onClick={() => setOpenId(isOpen ? "" : w.id)}>
-              <div className="grow"><div className="title">{w.title}{w.id === current.id ? " · questa settimana" : ""}</div><div className="sub">{day(w.from)} – {day(w.to)}</div></div>
+            <button className="row" style={{ width: "100%", background: "var(--card)", borderRadius: 14, border: w.id === current?.id ? "1px solid var(--venom)" : "1px solid var(--line)" }} onClick={() => setOpenId(isOpen ? "" : w.id)}>
+              <div className="grow"><div className="title">{w.title}{w.id === current?.id ? " · questa settimana" : ""}</div><div className="sub">{day(w.from)} – {day(w.to)}</div></div>
               <span className={"pill" + (n === w.tasks.length ? " v" : "")}>{n}/{w.tasks.length}</span>
             </button>
             {isOpen && (
@@ -187,9 +242,9 @@ export function Piano() {
           </div>
         );
       })}
-      <div className="t-h2">A cosa dire sì</div>
+      {RULES.yes.length > 0 && <div className="t-h2">A cosa dire sì</div>}
       <div className="rows">{RULES.yes.map((x) => <div key={x} className="row" style={{ cursor: "default" }}><span className="dot on" /><span className="grow">{x}</span></div>)}</div>
-      <div className="t-h2">A cosa dire no, per ora</div>
+      {RULES.no.length > 0 && <div className="t-h2">A cosa dire no, per ora</div>}
       <div className="rows">{RULES.no.map((x) => <div key={x} className="row" style={{ cursor: "default" }}><span className="dot" style={{ background: "var(--red)" }} /><span className="grow">{x}</span></div>)}</div>
     </>
   );
@@ -197,6 +252,8 @@ export function Piano() {
 
 // ───── Listino e messaggi pronti ─────
 export function Messaggi() {
+  const [plan, , ready] = usePlan();
+  const OFFERS = plan.offers, MESSAGES = plan.messages;
   const copy = async (text: string) => {
     try { await navigator.clipboard.writeText(text); toast("Copiato"); }
     catch { toast("Tieni premuto sul testo per copiarlo"); }
@@ -205,6 +262,7 @@ export function Messaggi() {
     <>
       <div className="top"><button className="btn sm" onClick={() => go("/rotta")}>‹ Rotta</button></div>
       <div className="brand">Listino</div>
+      {ready && !OFFERS.length && !MESSAGES.length && <NoPlan />}
       <div className="rows mt">
         {OFFERS.map((o) => (
           <div key={o.name} className="row" style={{ cursor: "default", alignItems: "flex-start" }}>
@@ -213,8 +271,8 @@ export function Messaggi() {
           </div>
         ))}
       </div>
-      <p className="small mute">I prezzi nuovi sono una proposta: cambiali con me prima di usarli.</p>
-      <div className="t-h2">Messaggi pronti</div>
+      {OFFERS.length > 0 && <p className="small mute">I prezzi nuovi sono una proposta: cambiali con me prima di usarli.</p>}
+      {MESSAGES.length > 0 && <div className="t-h2">Messaggi pronti</div>}
       {MESSAGES.map((m) => (
         <div key={m.title} className="card mt">
           <div className="flex between"><b>{m.title}</b><button className="btn sm" onClick={() => copy(m.text)}>Copia</button></div>
