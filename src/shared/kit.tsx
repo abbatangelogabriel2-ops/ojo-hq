@@ -290,19 +290,46 @@ export function FaceIdGate({ children }: { children: ReactNode }) {
 }
 
 // ───── notifiche push ─────
-export async function enablePush(app: "regia" | "radar") {
-  const vapid = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
-  if (!("serviceWorker" in navigator) || !("PushManager" in window)) throw new Error("Su iPhone apri l'app dalla schermata Home, non da Safari.");
-  if (!vapid || !supabase) throw new Error("Notifiche non ancora configurate (manca la chiave).");
-  const perm = await Notification.requestPermission();
-  if (perm !== "granted") throw new Error("Permesso negato.");
+// La chiave la dà il server (/api/notifiche). Se le chiavi cambiano, il telefono si riscrive da solo.
+const b64u = (k: string) => Uint8Array.from(atob(k.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(k.length / 4) * 4, "=")), (c) => c.charCodeAt(0));
+const sameKey = (a: ArrayBuffer | null | undefined, b: Uint8Array) => { if (!a) return false; const x = new Uint8Array(a); return x.length === b.length && x.every((v, i) => v === b[i]); };
+async function pushKey(): Promise<string> {
+  try { const r = await fetch("/api/notifiche", { cache: "no-store" }); if (r.ok) { const j = await r.json(); if (j?.chiave) return j.chiave; } } catch { /* sotto */ }
+  const v = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
+  if (v) return v;
+  throw new Error("Notifiche non raggiungibili: riprova tra poco.");
+}
+async function subscribe(app: "regia" | "radar") {
   const reg = await navigator.serviceWorker.ready;
-  const key = Uint8Array.from(atob(vapid.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(vapid.length / 4) * 4, "=")), (c) => c.charCodeAt(0));
-  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-  const { data: u } = await supabase.auth.getUser();
+  const key = b64u(await pushKey());
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && !sameKey(sub.options?.applicationServerKey as ArrayBuffer | null, key)) { await sub.unsubscribe().catch(() => {}); sub = null; }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  const { data: u } = await supabase!.auth.getUser();
+  if (!u.user) throw new Error("Entra prima nell'app.");
   const j = sub.toJSON();
-  const { error } = await supabase.from("push_subscriptions").upsert({ endpoint: j.endpoint, user_id: u.user?.id, app, subscription: j });
-  if (error) throw error;
+  const { error } = await supabase!.from("push_subscriptions").upsert({ endpoint: j.endpoint, user_id: u.user.id, app, subscription: j });
+  if (error) throw new Error("Non sono riuscito a salvare il dispositivo: riprova.");
+}
+export async function enablePush(app: "regia" | "radar") {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) throw new Error("Su iPhone apri l'app dalla schermata Home, non da Safari.");
+  if (!supabase) throw new Error("Anteprima: qui le notifiche non partono.");
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") throw new Error("Permesso negato: riattivalo dalle impostazioni del telefono.");
+  await subscribe(app);
+}
+/** All'apertura: se le notifiche sono già permesse, rinnova in silenzio l'iscrizione (chiavi nuove, iscrizione scaduta). */
+export function refreshPush(app: "regia" | "radar") {
+  if (DEMO || !supabase || typeof Notification === "undefined" || Notification.permission !== "granted" || !("serviceWorker" in navigator)) return;
+  subscribe(app).catch(() => {});
+}
+/** Manda una notifica di prova a chi la chiede. */
+export async function testPush(): Promise<number> {
+  const { data } = await supabase!.auth.getSession();
+  const r = await fetch("/api/notifiche", { method: "POST", headers: { authorization: "Bearer " + (data.session?.access_token ?? "") } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error("Prova non riuscita: riprova tra poco.");
+  return Number(j.inviate ?? 0);
 }
 
 export function registerSW(path: string) {

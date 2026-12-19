@@ -1,0 +1,100 @@
+// Promemoria di REGIA. Lo chiama ogni ora GitHub Actions (senza chiavi: basta l'indirizzo).
+// Ogni avviso parte una volta sola, anche se l'indirizzo viene chiamato più volte:
+// appuntamenti segnati come avvisati, richieste segnate, riepiloghi del mattino una volta al giorno.
+import type { VercelRequest, VercelResponse } from "@vercel/node";
+import { service, supaUrl } from "./_ai.js";
+import { sendPush, type Msg } from "./_push.js";
+
+type Db = ReturnType<typeof service>;
+
+function rome(d = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", weekday: "short", hour12: false,
+  }).formatToParts(d).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) % 24, weekday: p.weekday as string, month: `${p.year}-${p.month}` };
+}
+const eur = (n: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
+const time = (iso: string) => new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
+const ADMIN = { roles: ["admin"] }, TUTTI = { roles: ["admin", "collab"] };
+
+export async function giro(db: Db, now = rome()) {
+  const out = { appuntamenti: 0, richieste: 0, mattino: false };
+  const send = (m: Msg, o: { roles: string[] }) => sendPush(db, m, o);
+
+  // Lucchetto leggero: due chiamate nello stesso minuto non fanno il giro due volte.
+  const { data: lock } = await db.from("settings").select("value").eq("key", "promemoria").maybeSingle();
+  const stato: any = lock?.value ?? {};
+  if (stato.at && Date.now() - Date.parse(stato.at) < 60e3) return { ...out, saltato: true };
+  await db.from("settings").upsert({ key: "promemoria", value: { ...stato, at: new Date().toISOString() } });
+
+  // 1) appuntamenti nei prossimi 100 minuti: a Gabriel e a chi collabora
+  const from = new Date(), to = new Date(Date.now() + 100 * 60e3);
+  const { data: evs } = await db.from("events").select("id,title,starts_at,place").eq("reminded", false).gte("starts_at", from.toISOString()).lte("starts_at", to.toISOString());
+  for (const e of evs ?? []) {
+    const { data: preso } = await db.from("events").update({ reminded: true }).eq("id", e.id).eq("reminded", false).select("id");
+    if (!preso?.length) continue;
+    await send({ title: `Alle ${time(e.starts_at)}: ${e.title}`.slice(0, 60), body: e.place ?? "Appuntamento", url: "./#/agenda", tag: "ev-" + e.id }, TUTTI);
+    out.appuntamenti++;
+  }
+
+  // 2) voci fisse del mese
+  const { data: rec } = await db.from("recurring").select("*").eq("active", true);
+  const day = Number(now.date.slice(8, 10));
+  for (const r of rec ?? []) {
+    if (day < r.day_of_month || (r.last_run && String(r.last_run).slice(0, 7) === now.month)) continue;
+    const date = `${now.month}-${String(r.day_of_month).padStart(2, "0")}`;
+    await db.from("transactions").upsert({ kind: r.kind, amount: r.amount, activity: r.activity, note: r.note, client_id: r.client_id, date, source: "fissa", external_id: `rec-${r.id}-${now.month}` }, { onConflict: "external_id", ignoreDuplicates: true });
+    await db.from("recurring").update({ last_run: date }).eq("id", r.id);
+  }
+
+  // 3) il mattino, una volta al giorno dalle 8 in poi
+  if (now.hour >= 8 && stato.mattino !== now.date) {
+    await db.from("settings").upsert({ key: "promemoria", value: { ...stato, at: new Date().toISOString(), mattino: now.date } });
+    out.mattino = true;
+    const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+    const { data: due } = await db.from("tasks").select("title,due").neq("status", "consegnato").lte("due", tomorrow);
+    if (due?.length) {
+      const late = due.filter((t: any) => t.due < now.date).length;
+      await send({ title: `Da consegnare: ${due.length}`, body: due.slice(0, 3).map((t: any) => t.title).join(" · ") + (late ? ` (${late} in ritardo)` : ""), url: "./#/lavori", tag: "due" }, ADMIN);
+    }
+    const in3 = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
+    const { data: inv } = await db.from("invoices").select("description,amount,due").neq("status", "pagata").not("due", "is", null).lte("due", in3);
+    if (inv?.length) await send({ title: `Pagamenti in scadenza: ${inv.length}`, body: inv.map((i: any) => `${i.description} ${eur(Number(i.amount))}`).join(" · ").slice(0, 160), url: "./#/altro/fatture", tag: "inv" }, ADMIN);
+    const { data: cr } = await db.from("credits").select("tool,balance,low_at");
+    const low = (cr ?? []).filter((c: any) => c.low_at != null && Number(c.balance) <= Number(c.low_at));
+    if (low.length) await send({ title: "Crediti AI bassi", body: low.map((c: any) => `${c.tool}: ${c.balance}`).join(" · "), url: "./#/altro/crediti", tag: "credits" }, ADMIN);
+    const { data: cold } = await db.from("clients").select("name,updated_at").in("stage", ["contattato", "preventivo"]).lte("updated_at", new Date(Date.now() - 4 * 864e5).toISOString());
+    if (cold?.length) await send({ title: `Da ricontattare: ${cold.length}`, body: cold.slice(0, 4).map((c: any) => c.name).join(" · "), url: "./#/", tag: "cold" }, ADMIN);
+    if (now.weekday === "Mon") {
+      const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+      const { data: tx } = await db.from("transactions").select("kind,amount").gte("date", weekAgo).lt("date", now.date);
+      const inc = (tx ?? []).filter((t: any) => t.kind === "entrata").reduce((s: number, t: any) => s + Number(t.amount), 0);
+      const spe = (tx ?? []).filter((t: any) => t.kind === "spesa").reduce((s: number, t: any) => s + Number(t.amount), 0);
+      const { count } = await db.from("events").select("id", { count: "exact", head: true }).gte("starts_at", new Date().toISOString()).lte("starts_at", new Date(Date.now() + 7 * 864e5).toISOString());
+      await send({ title: "La tua settimana", body: `Scorsa: +${eur(inc)} / −${eur(spe)}. Questa: ${count ?? 0} appuntamenti.`, url: "./#/", tag: "week" }, ADMIN);
+    }
+  }
+
+  // 4) richieste dalla pagina non ancora segnalate
+  const { data: nuove, error } = await db.from("requests").select("id,name").eq("notified", false).eq("status", "nuova").limit(10);
+  if (!error && nuove?.length) {
+    const sent = await send({ title: nuove.length === 1 ? "Nuova richiesta dalla pagina" : `${nuove.length} richieste nuove dalla pagina`, body: nuove.map((x: any) => String(x.name).slice(0, 40)).join(", ").slice(0, 120), url: "./#/richieste", tag: "richiesta" }, TUTTI);
+    if (sent) await db.from("requests").update({ notified: true }).in("id", nuove.map((x: any) => x.id));
+    out.richieste = nuove.length;
+  }
+  return out;
+}
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  if (req.method !== "GET" && req.method !== "POST") { res.setHeader("Allow", "GET, POST"); return res.status(405).json({ errore: "metodo" }); }
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !supaUrl()) return res.status(503).json({ errore: "non_attiva" });
+  try {
+    const r = await giro(service());
+    // Fuori si dice solo che il giro è fatto: nessun nome, nessun dato.
+    return res.status(200).json({ ok: true, saltato: Boolean((r as any).saltato) });
+  } catch {
+    return res.status(500).json({ ok: false });
+  }
+}

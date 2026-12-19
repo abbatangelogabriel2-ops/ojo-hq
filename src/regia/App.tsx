@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { currentRole, db, DEMO, forgetProfile, myName, rememberedProfile, supabase, type Row } from "../shared/db";
 import {
-  DemoBanner, enablePush, eur, faceId, FaceIdGate, fmtDay, fmtTime, go, icons, Login, monthEnd, Sheet, shiftMonth, Tabs, thisMonth, toast, Toaster,
+  DemoBanner, enablePush, refreshPush, testPush, eur, faceId, FaceIdGate, fmtDay, fmtTime, go, icons, Login, monthEnd, Sheet, shiftMonth, Tabs, thisMonth, toast, Toaster,
   today, useList, useRoute, useSession, ymd, handle, mailHref, telHref, waHref,
 } from "../shared/kit";
 import { daysSince, Messaggi, Piano, Rotta, RottaCard, toCall } from "./rotta";
@@ -55,6 +55,7 @@ export default function App() {
     return () => { vivo = false; clearTimeout(t); };
   }, [session]);
   useEffect(() => { if (role === "admin") runRecurring().catch(() => {}); }, [role]);
+  useEffect(() => { if (role === "admin" || role === "collab") refreshPush("regia"); }, [role]);
   if (session === "in" && !role && fermo) return (
     <div className="login">
       <p>Non riesco a leggere il tuo account.</p>
@@ -682,7 +683,7 @@ function Settings({ admin }: { admin: boolean }) {
         </div>
         <div className="row" style={{ cursor: "default" }}>
           <div className="grow"><div className="title">Notifiche</div><div className="sub">{admin ? "Appuntamenti, pagamenti, consegne, crediti, riepilogo del lunedì" : "Richieste nuove e promemoria degli appuntamenti"}</div></div>
-          <button className="btn sm" onClick={() => enablePush("regia").then(() => toast("Notifiche attive")).catch((e) => toast(e.message))}>Attiva</button>
+          <button className="btn sm" onClick={() => enablePush("regia").then(() => testPush()).then((n) => toast(n ? "Notifiche attive: ti ho mandato una prova" : "Attivate, ma la prova non è arrivata: riapri l'app e riprova")).catch((e) => toast(e.message))}>Attiva e prova</button>
         </div>
         {!DEMO && <button className="row" onClick={() => setPwOpen(true)}><span className="grow title">Imposta o cambia password</span><span className="mute">›</span></button>}
         {DEMO
