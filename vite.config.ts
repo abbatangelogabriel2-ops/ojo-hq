@@ -13,6 +13,7 @@ export default defineConfig({
         radar: resolve(__dirname, "radar/index.html"),
         demo: resolve(__dirname, "demo/index.html"),
         agente: resolve(__dirname, "agente/index.html"),
+        voce: resolve(__dirname, "voce/index.html"),
       },
     },
   },

@@ -30,7 +30,7 @@ export interface Msg { role: "user" | "assistant"; content: any }
 export interface Answer { content: any[]; stop_reason?: string }
 
 /** Una chiamata al modello. Se l'API risponde male lancia un errore con il solo codice: niente dettagli verso il browser. */
-export async function ask(body: { model: string; system: string; messages: Msg[]; max_tokens: number; tools?: any[] }): Promise<Answer> {
+export async function ask(body: { model: string; system: string | any[]; messages: Msg[]; max_tokens: number; tools?: any[] }): Promise<Answer> {
   const key = await anthropicKey();
   if (!key) throw new Error("modello senza chiave");
   const res = await fetch("https://api.anthropic.com/v1/messages", {
