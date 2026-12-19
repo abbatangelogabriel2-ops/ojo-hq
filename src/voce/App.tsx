@@ -24,6 +24,7 @@ function parlaIphone(testo: string, fine: () => void) {
   if (!s) return fine();
   s.cancel();
   const v = migliore(vociItaliane());
+  setTimeout(() => {
   // Frasi corte una dopo l'altra: su iPhone i testi lunghi a volte si interrompono.
   const pezzi = testo.replace(/\s+/g, " ").match(/[^.!?]+[.!?]*/g) ?? [testo];
   pezzi.forEach((p, i) => {
@@ -32,6 +33,16 @@ function parlaIphone(testo: string, fine: () => void) {
     if (i === pezzi.length - 1) { u.onend = fine; u.onerror = fine; }
     s.speak(u);
   });
+  if (s.paused) s.resume();
+  }, 120);
+}
+/** Su iPhone una pagina può parlare solo se il primo suono parte da un tocco: lo «sblocco» al tocco, poi la risposta può arrivare dopo. */
+let sbloccato = false;
+const lettore = typeof Audio !== "undefined" ? new Audio() : null;
+function sblocca() {
+  try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; u.lang = "it-IT"; window.speechSynthesis?.speak(u); } catch { /* niente */ }
+  if (lettore && !sbloccato) { lettore.src = "data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4Ljc2LjEwMAAAAAAAAAAAAAAA//tQxAADB8AhSmxhIIEVCSiJrDCQBTcu3UrAIwUdkRgQbFAZC1CQEwTJ9mjRvBA4UOLD8nKVOWfh+UlK3z/177OXrfOdKl7pyn3Xf//WreyTRUoAWgBgkOAGbZHBgG1OF6zM82DWbZaUmMBptgQhGjsyYqc9ae9XFz280948NMBWInljyzsNRFLPWdnZGWrddDsjK1unuSrVN9jJsK8KuQtQCtMBjCEtImISdNKJOopIpBFpNSMbIHCSRpRR5iakjTiyzLhchUUBwCgyKiweBv/7UsQbg8isVNoMPMjAAAA0gAAABEVFGmgqK////9bP/6XCykxBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqq"; lettore.play().then(() => lettore.pause()).catch(() => {}); }
+  sbloccato = true;
 }
 
 export default function App() {
@@ -64,7 +75,7 @@ function Voce() {
         const r = await chiama("?azione=voce", { testo });
         if (r.ok) {
           const url = URL.createObjectURL(await r.blob());
-          const a = new Audio(url); audio.current = a;
+          const a = lettore ?? new Audio(); audio.current = a; a.src = url;
           a.onended = () => { URL.revokeObjectURL(url); setStato("fermo"); };
           await a.play(); return;
         }
@@ -75,6 +86,7 @@ function Voce() {
 
   async function manda(testo: string) {
     const t = testo.trim(); if (!t) return;
+    sblocca();
     const nuovi: M[] = [...msgs, { role: "user" as const, content: t }].slice(-20);
     while (nuovi.length && nuovi[0].role !== "user") nuovi.shift();
     setMsgs(nuovi); setStato("penso"); setParziale("");
@@ -89,6 +101,7 @@ function Voce() {
 
   function ascolta() {
     if (stato === "parlo" || stato === "ascolto") { rec.current?.stop?.(); return stop(); }
+    sblocca();
     if (!SR) { toast("Qui il microfono diretto non va: usa il microfono della tastiera qui sotto."); return; }
     window.speechSynthesis?.cancel();
     const r = new SR(); rec.current = r;
@@ -101,7 +114,7 @@ function Voce() {
   }
 
   async function buongiorno() {
-    setStato("penso");
+    sblocca(); setStato("penso");
     try { const r = await chiama("?azione=mattina", {}); const j = await r.json(); setMsgs((m) => [...m, { role: "assistant", content: j.testo }]); parla(j.testo); }
     catch { setStato("fermo"); }
   }
