@@ -14,20 +14,34 @@ export async function callmebot(w: Wa, testo: string): Promise<boolean> {
   } catch { return false; }
 }
 
-/** Manda il testo su WhatsApp a tutte le persone con questi ruoli che hanno collegato il numero. */
-export async function sendWhatsApp(db: Db, testo: string, roles: string[] = ["admin", "collab"]) {
+const ORE: Record<string, string> = { mattina: "di mattina", pranzo: "a pranzo", pomeriggio: "di pomeriggio", sera: "di sera" };
+const giorno = (g: string) => new Date(g + "T12:00:00Z").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });
+
+/** Manda su WhatsApp a chi ha collegato il numero: un testo per ruolo (admin = Gabriel, collab = chi collabora). */
+export async function sendWhatsApp(db: Db, testi: Partial<Record<"admin" | "collab", string>>) {
   const [{ data: ppl }, { data: keys }] = await Promise.all([
-    db.from("profiles").select("id").in("role", roles),
+    db.from("profiles").select("id, role").in("role", Object.keys(testi)),
     db.from("server_secrets").select("key, value").like("key", "callmebot:%"),
   ]);
-  const ok = new Set((ppl ?? []).map((p: any) => p.id));
-  const dest = (keys ?? []).filter((k: any) => ok.has(String(k.key).slice(10)) && k.value?.telefono && k.value?.apikey);
-  const res = await Promise.all(dest.map((k: any) => callmebot(k.value as Wa, testo)));
+  const ruolo = new Map((ppl ?? []).map((p: any) => [p.id, p.role as "admin" | "collab"]));
+  const dest = (keys ?? []).filter((k: any) => ruolo.has(String(k.key).slice(10)) && k.value?.telefono && k.value?.apikey);
+  const res = await Promise.all(dest.map((k: any) => callmebot(k.value as Wa, testi[ruolo.get(String(k.key).slice(10))!] ?? "")));
   return res.filter(Boolean).length;
 }
 
-const ORE: Record<string, string> = { mattina: "di mattina", pranzo: "a pranzo", pomeriggio: "di pomeriggio", sera: "di sera" };
-const giorno = (g: string) => new Date(g + "T12:00:00Z").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });
+/** Per chi collabora: tutta la richiesta, parola per parola, per poterla riassumere e richiamare. */
+export function completa(r: { name: string; business: string | null; contact: string; prodotti: string[]; message: string | null; slots: { giorno: string; fascia: string }[] }) {
+  return [
+    `📩 Nuova richiesta dal sito`,
+    `Nome: ${r.name}`,
+    `Attività: ${r.business || "non indicata"}`,
+    `Contatto: ${r.contact}`,
+    `Cosa gli serve: ${r.prodotti.length ? r.prodotti.join(", ") : "non ha scelto, vedi il messaggio"}`,
+    `Messaggio completo:\n${r.message || "(nessun messaggio)"}`,
+    `Chiamata: ${r.slots.length ? r.slots.map((s) => `${giorno(s.giorno)} ${ORE[s.fascia] ?? ""}`).join(" oppure ") : "nessun orario proposto"}`,
+    `La chiamata vale solo quando Gabriel la conferma in REGIA → Richieste.`,
+  ].join("\n").slice(0, 1200);
+}
 
 /** Riassunto di una richiesta: scritto da Claude se c'è la chiave, altrimenti con una frase fissa. */
 export async function riassunto(r: { name: string; business: string | null; contact: string; prodotti: string[]; message: string | null; slots: { giorno: string; fascia: string }[] }) {

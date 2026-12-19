@@ -5,7 +5,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { type Db, readBody, romeDate, service, supaUrl } from "./_ai.js";
 import { visitor } from "./agente.js";
 import { notifyAdmins } from "./_push.js";
-import { riassunto, sendWhatsApp } from "./_whatsapp.js";
+import { completa, riassunto, sendWhatsApp } from "./_whatsapp.js";
 
 export const PER_VISITOR = 5, PER_DAY = 300;
 export const FASCE = ["mattina", "pranzo", "pomeriggio", "sera"];
@@ -103,8 +103,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse, i
   try {
     // Riassunto su WhatsApp a chi ha collegato il numero in REGIA.
     const prodotti = cfg.prodotti.filter((p: { id: string }) => row.products.includes(p.id)).map((p: { nome: string }) => p.nome);
-    const testo = await riassunto({ name: row.name, business: row.business, contact: row.contact, prodotti, message: row.message, slots: row.slots });
-    await sendWhatsApp(db, testo);
+    const dati = { name: row.name, business: row.business, contact: row.contact, prodotti, message: row.message, slots: row.slots };
+    // A Gabriel il riassunto veloce, a chi collabora la richiesta completa.
+    await sendWhatsApp(db, { admin: await riassunto(dati), collab: completa(dati) });
   } catch { /* WhatsApp non blocca la richiesta */ }
   return res.status(200).json({ ok: true });
 }
