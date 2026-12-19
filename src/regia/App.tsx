@@ -8,7 +8,7 @@ import { daysSince, Messaggi, Piano, Rotta, RottaCard, toCall } from "./rotta";
 import { VideoNumeri } from "./video";
 import { AgentiClienti, BriefCard, Squadra } from "./agenti";
 import { Richieste, RichiesteCard } from "./richieste";
-import { Stato } from "./stato";
+import { Stato, WhatsAppBox } from "./stato";
 import { Corsi, daVedere } from "./corsi";
 import { Assistente, Bolla, Registro } from "./assistente";
 import {
@@ -690,6 +690,7 @@ function Settings({ admin }: { admin: boolean }) {
           ? <button className="row" onClick={() => { db.resetDemo(); toast("Anteprima azzerata"); }}><span className="grow title">Rimetti i dati di esempio</span></button>
           : <button className="row" onClick={() => supabase!.auth.signOut()}><span className="grow title red">Esci</span></button>}
       </div>
+      <WhatsAppBox />
       {admin && !DEMO && <Inviti />}
       {pwOpen && (
         <Sheet title="Password" onClose={() => setPwOpen(false)}>

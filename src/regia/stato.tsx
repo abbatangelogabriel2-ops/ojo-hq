@@ -86,3 +86,44 @@ export function ChiaveClaude() {
     </div>
   );
 }
+
+/** WhatsApp via CallMeBot: ognuno collega il proprio numero e riceve il riassunto di ogni richiesta. */
+export function WhatsAppBox() {
+  const [st, setSt] = useState<{ collegato: boolean; numero: string | null } | null>(null);
+  const [tel, setTel] = useState(""); const [key, setKey] = useState(""); const [busy, setBusy] = useState(false); const [aiuto, setAiuto] = useState(false);
+  const call = async (method: string, body?: any) => {
+    const { data } = await supabase!.auth.getSession();
+    const r = await fetch("/api/chiavi?tipo=whatsapp", { method, headers: { authorization: "Bearer " + (data.session?.access_token ?? ""), "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+    return { ok: r.ok, j: await r.json().catch(() => ({})) as any };
+  };
+  const carica = () => call("GET").then((r) => r.ok && setSt(r.j));
+  useEffect(() => { if (!DEMO && supabase) carica(); }, []);
+  if (DEMO || !supabase) return null;
+  return (
+    <div className="card mt">
+      <div className="t-label">Riassunti su WhatsApp</div>
+      <p className="small mute" style={{ whiteSpace: "normal" }}>
+        {st === null ? "Controllo…" : st.collegato ? `Collegato (numero che finisce con ${st.numero}). Ogni richiesta dal sito ti arriva anche su WhatsApp.` : "Ogni richiesta dal sito ti arriva anche su WhatsApp, con un riassunto veloce."}
+      </p>
+      {!st?.collegato && (
+        <>
+          <button className="btn sm mt" type="button" onClick={() => setAiuto(!aiuto)}>{aiuto ? "Chiudi" : "Come si collega (2 minuti)"}</button>
+          {aiuto && (
+            <ol className="small" style={{ whiteSpace: "normal", paddingLeft: 18, marginTop: 8 }}>
+              <li>Apri <a href="https://www.callmebot.com/blog/free-api-whatsapp-messages/" target="_blank" rel="noopener noreferrer">la pagina di CallMeBot</a> e salva in rubrica il numero che indica (inizia con +34).</li>
+              <li>Su WhatsApp mandagli: <b>I allow callmebot to send me messages</b></li>
+              <li>Ti risponde con un messaggio che contiene la tua <b>APIKEY</b> (un numero). Se dopo 2 minuti non arriva, riprova domani.</li>
+              <li>Scrivi qui sotto il tuo numero WhatsApp e quella chiave, poi «Collega e prova».</li>
+            </ol>
+          )}
+          <form onSubmit={async (e) => { e.preventDefault(); setBusy(true); const r = await call("POST", { telefono: tel, apikey: key }); setBusy(false); if (r.ok) { setTel(""); setKey(""); toast("Collegato: guarda WhatsApp"); carica(); } else toast(r.j?.errore || "Non collegato: riprova."); }}>
+            <input className="input mt" inputMode="tel" autoComplete="tel" placeholder="Il tuo numero WhatsApp (+39…)" value={tel} onChange={(e) => setTel(e.target.value)} />
+            <input className="input mt" inputMode="numeric" autoComplete="off" placeholder="APIKEY di CallMeBot" value={key} onChange={(e) => setKey(e.target.value)} />
+            <button className="btn primary mt" disabled={busy || !tel.trim() || !key.trim()}>{busy ? "Provo…" : "Collega e prova"}</button>
+          </form>
+        </>
+      )}
+      {st?.collegato && <button className="btn sm mt" onClick={async () => { await call("DELETE"); toast("WhatsApp scollegato"); carica(); }}>Scollega</button>}
+    </div>
+  );
+}

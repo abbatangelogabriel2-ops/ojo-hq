@@ -5,6 +5,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { type Db, readBody, romeDate, service, supaUrl } from "./_ai.js";
 import { visitor } from "./agente.js";
 import { notifyAdmins } from "./_push.js";
+import { riassunto, sendWhatsApp } from "./_whatsapp.js";
 
 export const PER_VISITOR = 5, PER_DAY = 300;
 export const FASCE = ["mattina", "pranzo", "pomeriggio", "sera"];
@@ -99,5 +100,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse, i
     const sent = await notifyAdmins(db, { title: `Richiesta: ${row.name}`.slice(0, 60), body: `${nomi || "Da capire insieme"}.${quando}`.slice(0, 160), url: "./#/richieste", tag: "richiesta" }, ["admin", "collab"]);
     if (sent) await db.from("requests").update({ notified: true }).eq("id", saved.id);
   } catch { /* la richiesta è salvata: l'avviso parte con il promemoria orario */ }
+  try {
+    // Riassunto su WhatsApp a chi ha collegato il numero in REGIA.
+    const prodotti = cfg.prodotti.filter((p: { id: string }) => row.products.includes(p.id)).map((p: { nome: string }) => p.nome);
+    const testo = await riassunto({ name: row.name, business: row.business, contact: row.contact, prodotti, message: row.message, slots: row.slots });
+    await sendWhatsApp(db, testo);
+  } catch { /* WhatsApp non blocca la richiesta */ }
   return res.status(200).json({ ok: true });
 }

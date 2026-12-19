@@ -235,7 +235,7 @@ export default function App() {
           {diretto && <p className="lp-note">Qui non salvo niente: il messaggio lo mandi tu, dalla tua chat.</p>}
           {!diretto && <details>
             <summary>Come vengono usati i tuoi dati</summary>
-            <p>Li riceve {cfg.titolare}, che li usa solo per rispondere alla tua richiesta e, se lo chiedi, per fissare una chiamata. Non li passa ad altri, salvo i servizi tecnici che ospitano il sito e il suo archivio. Li tiene per dodici mesi dall'ultimo contatto, poi li cancella. Puoi chiedere in ogni momento di vederli, correggerli o farli cancellare scrivendo a <a href={"mailto:" + cfg.email}>{cfg.email}</a>.</p>
+            <p>Li riceve {cfg.titolare}, che li usa solo per rispondere alla tua richiesta e, se lo chiedi, per fissare una chiamata. Non li passa ad altri, salvo i servizi tecnici che ospitano il sito e il suo archivio e quelli che gli recapitano l'avviso della richiesta (notifiche e WhatsApp). Li tiene per dodici mesi dall'ultimo contatto, poi li cancella. Puoi chiedere in ogni momento di vederli, correggerli o farli cancellare scrivendo a <a href={"mailto:" + cfg.email}>{cfg.email}</a>.</p>
           </details>}
       </section>
       {piede}
