@@ -3,10 +3,24 @@
 import { createClient } from "@supabase/supabase-js";
 
 export const supaUrl = () => process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
-/** Gli agenti restano chiusi finché non ci sono tutte le chiavi. */
-export const ready = () => Boolean(process.env.ANTHROPIC_API_KEY && process.env.SUPABASE_SERVICE_ROLE_KEY && supaUrl());
 export const service = () => createClient(supaUrl(), process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
 export type Db = ReturnType<typeof service>;
+
+// La chiave di Claude: da Vercel (ANTHROPIC_API_KEY) oppure quella che Gabriel incolla in REGIA,
+// tenuta in server_secrets (nessun utente la può rileggere). Ricontrollata ogni 5 minuti.
+let aiKey: { v: string | null; at: number } = { v: null, at: 0 };
+export async function anthropicKey(): Promise<string | null> {
+  if (process.env.ANTHROPIC_API_KEY) return process.env.ANTHROPIC_API_KEY;
+  if (Date.now() - aiKey.at < (aiKey.v ? 5 * 60e3 : 30e3)) return aiKey.v;
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !supaUrl()) return null;
+  const { data } = await service().from("server_secrets").select("value").eq("key", "anthropic").maybeSingle();
+  const v = typeof (data?.value as any)?.key === "string" ? (data!.value as any).key : null;
+  aiKey = { v, at: Date.now() };
+  return v;
+}
+export const forgetAnthropicKey = () => { aiKey = { v: null, at: 0 }; };
+/** Gli agenti restano chiusi finché non ci sono tutte le chiavi. */
+export const ready = async () => Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY && supaUrl() && (await anthropicKey()));
 
 export const romeDate = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(d);
 export const romeNow = (d = new Date()) =>
@@ -17,9 +31,11 @@ export interface Answer { content: any[]; stop_reason?: string }
 
 /** Una chiamata al modello. Se l'API risponde male lancia un errore con il solo codice: niente dettagli verso il browser. */
 export async function ask(body: { model: string; system: string; messages: Msg[]; max_tokens: number; tools?: any[] }): Promise<Answer> {
+  const key = await anthropicKey();
+  if (!key) throw new Error("modello senza chiave");
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
-    headers: { "content-type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY!, "anthropic-version": "2023-06-01" },
+    headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(50000),
   });

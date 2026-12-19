@@ -2,7 +2,7 @@
 // Legge soltanto: chiede al sito e all'archivio se rispondono. Non mostra chiavi e non cambia niente.
 import { useEffect, useState } from "react";
 import { DEMO, supabase } from "../shared/db";
-import { go, useList } from "../shared/kit";
+import { go, toast, useList } from "../shared/kit";
 
 type Voce = { nome: string; ok: boolean | null; testo: string; dove?: "telefono" | "computer"; vai?: string };
 const tabella = async (t: string) => { if (!supabase) return null; const { error } = await supabase.from(t).select("id").limit(1); return !error; };
@@ -27,7 +27,7 @@ export function Stato() {
           : { nome: "Tabelle nuove (richieste, agenti)", ok: richieste === true && agenti === true, testo: richieste && agenti ? "Ci sono." : "Mancano: va incollato in Supabase il file «incolla-in-supabase».", dove: richieste && agenti ? undefined : "computer" },
         { nome: "Server del sito", ok: server, testo: server ? "Risponde: la pagina può ricevere richieste." : "Chiuso: manca la chiave del server su Vercel. Intanto la pagina funziona via Instagram.", dove: server ? undefined : "computer" },
         { nome: "Pagina per i clienti", ok: pagina.j?.attiva === true, testo: pagina.j?.attiva === true ? "Accesa: le richieste arrivano qui in REGIA." : server ? "Spenta: si accende da Richieste, pulsante Pagina. Intanto funziona via Instagram." : "Si accende dopo il server. Intanto funziona via Instagram.", dove: pagina.j?.attiva === true ? undefined : "telefono", vai: "/richieste" },
-        { nome: "Squadra di agenti", ok: squadra.j?.attiva === true, testo: squadra.j?.attiva === true ? "Accesa: puoi farle domande." : "Spenta: manca la chiave Anthropic su Vercel.", dove: squadra.j?.attiva === true ? undefined : "computer", vai: "/squadra" },
+        { nome: "Squadra di agenti", ok: squadra.j?.attiva === true, testo: squadra.j?.attiva === true ? "Accesa: puoi farle domande." : "Spenta: manca la chiave di Claude. Si incolla qui sotto.", dove: squadra.j?.attiva === true ? undefined : "telefono", vai: "/squadra" },
         { nome: "Notifiche su questo telefono", ok: push, testo: push ? "Attive." : "Non attive su questo dispositivo: si accendono da Impostazioni.", dove: push ? undefined : "telefono", vai: "/altro/impostazioni" },
         { nome: "Calendario", ok: cal, testo: cal ? "Collegamento creato." : "Da creare: Richieste, pulsante Pagina, in fondo.", dove: cal ? undefined : "telefono", vai: "/richieste" },
       ]);
@@ -53,6 +53,36 @@ export function Stato() {
           </button>
         ))}
       </div>
+      <ChiaveClaude />
+      <div style={{ height: 76 }} />
     </>
+  );
+}
+
+/** La chiave di Claude: si incolla qui dal telefono, il server la prova e la tiene. Non si rilegge mai. */
+export function ChiaveClaude() {
+  const [st, setSt] = useState<{ vercel: boolean; salvata: boolean; quando: string | null } | null>(null);
+  const [k, setK] = useState(""); const [busy, setBusy] = useState(false);
+  const call = async (method: string, body?: any) => {
+    const { data } = await supabase!.auth.getSession();
+    const r = await fetch("/api/chiavi", { method, headers: { authorization: "Bearer " + (data.session?.access_token ?? ""), "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+    return { ok: r.ok, j: await r.json().catch(() => ({})) as any };
+  };
+  const carica = () => call("GET").then((r) => r.ok && setSt(r.j));
+  useEffect(() => { if (!DEMO && supabase) carica(); }, []);
+  if (DEMO || !supabase) return null;
+  const accesa = st?.vercel || st?.salvata;
+  return (
+    <div className="card mt">
+      <div className="t-label">Chiave di Claude</div>
+      <p className="small mute" style={{ whiteSpace: "normal" }}>
+        {st === null ? "Controllo…" : accesa ? `Messa${st.quando ? " il " + new Date(st.quando).toLocaleDateString("it-IT") : ""}: squadra, chatbot e agenti sono accesi. Non si può rileggere: per cambiarla incollane una nuova.` : "Manca. Creala su console.anthropic.com (API Keys → Create Key), copiala e incollala qui sotto. La provo e la tengo io: non si vede più."}
+      </p>
+      <form onSubmit={async (e) => { e.preventDefault(); if (!k.trim()) return; setBusy(true); const r = await call("POST", { chiave: k.trim() }); setBusy(false); if (r.ok) { setK(""); toast("Chiave provata e salvata"); carica(); } else toast(r.j?.errore || "Non salvata: riprova."); }}>
+        <input className="input mt" type="password" autoComplete="off" placeholder="sk-ant-…" value={k} onChange={(e) => setK(e.target.value)} />
+        <button className="btn primary mt" disabled={busy || !k.trim()}>{busy ? "La provo…" : "Prova e salva"}</button>
+      </form>
+      {st?.salvata && <button className="btn sm mt" onClick={async () => { if (!confirm("Tolgo la chiave? Squadra, chatbot e agenti si spengono.")) return; await call("DELETE"); toast("Chiave tolta"); carica(); }}>Togli la chiave</button>}
+    </div>
   );
 }

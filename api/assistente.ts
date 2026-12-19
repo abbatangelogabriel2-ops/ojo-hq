@@ -22,9 +22,9 @@ ${SAPERE}`;
 export default async function handler(req: VercelRequest, res: VercelResponse, inject?: { db?: Db; ask?: typeof ask }) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Cache-Control", "no-store");
-  if (req.method === "GET") return res.status(200).json({ attiva: ready() });
+  if (req.method === "GET") return res.status(200).json({ attiva: await ready() });
   if (req.method !== "POST") { res.setHeader("Allow", "GET, POST"); return res.status(405).json({ errore: "metodo" }); }
-  if (!ready()) return res.status(503).json({ errore: "non_attiva" });
+  if (!await ready()) return res.status(503).json({ errore: "non_attiva" });
   const auth = String(req.headers.authorization ?? "");
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
   if (!token || token.length > 4000) return res.status(401).json({ errore: "accesso" });

@@ -112,7 +112,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse, i
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "GET" && req.method !== "POST") { res.setHeader("Allow", "GET, POST"); return res.status(405).json({ errore: "metodo" }); }
-  if (!ready()) return res.status(503).json({ errore: "non_attivo" });
+  if (!await ready()) return res.status(503).json({ errore: "non_attivo" });
   let body: any = {};
   if (req.method === "POST") { try { body = readBody(req); } catch { return res.status(400).json({ errore: "richiesta" }); } }
   const q = req.query?.a;
