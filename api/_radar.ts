@@ -267,7 +267,7 @@ Devi chiamare lo strumento salva_report una volta sola, con tutto il report dent
             headline: { type: "string" }, summary: { type: "string" },
             trends: { type: "array", minItems: 8, items: { type: "object", required: ["niche", "title", "why", "how_to_use", "heat"], properties: {
               niche: { type: "string", enum: ["meme_magliette", "ai_creator", "attivita_locali", "marketing"] }, title: { type: "string" }, why: { type: "string" }, how_to_use: { type: "string" },
-              heat: { type: "integer" }, region: { type: "string", enum: ["IT", "US", "GLOBAL"] },
+              heat: { type: "integer", description: "da 0 a 100" }, region: { type: "string", enum: ["IT", "US", "GLOBAL"] },
               links: { type: "array", items: { type: "object", properties: { title: { type: "string" }, url: { type: "string" } } } },
             } } },
             lesson: { type: "object", required: ["title", "body"], properties: { title: { type: "string" }, body: { type: "string" }, method_update: { type: ["string", "null"] } } },
@@ -315,6 +315,8 @@ Devi chiamare lo strumento salva_idee una volta sola, con tutte le idee dentro: 
       await db.from("ideas").delete().eq("date", now.date).eq("sent_to_regia", false).is("vote", null);
       await db.from("trends").delete().eq("date", now.date).is("vote", null);
     }
+    // Se il modello ha usato una scala da 1 a 10, la riporto a 100.
+    if (out.trends.length && out.trends.every((t: any) => Number(t.heat) <= 10)) for (const t of out.trends) t.heat = Number(t.heat) * 10;
     const trendIds: (string | null)[] = [];
     const persi: string[] = [];
     for (const t of (Array.isArray(out.trends) ? out.trends : []).slice(0, 14)) {
