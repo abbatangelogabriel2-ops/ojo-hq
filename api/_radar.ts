@@ -99,15 +99,16 @@ async function instagramOwn() {
 }
 
 // ───── Claude, con la ricerca web ─────
-async function claude(o: { system: string; prompt: string; maxTokens: number; searches: number; deadline: number }) {
+async function claude(o: { system: string; prompt: string; maxTokens: number; searches: number; deadline: number; tool?: { name: string; description: string; input_schema: any } }) {
   const key = await anthropicKey();
   if (!key) throw new Error("manca la chiave di Claude");
   const messages: any[] = [{ role: "user", content: o.prompt }];
   const tools = o.searches ? [{
     type: "web_search_20250305", name: "web_search", max_uses: o.searches,
     user_location: { type: "approximate", country: "IT", region: "Lombardia", city: "Tirano", timezone: "Europe/Rome" },
-  }] : undefined;
+  }] : o.tool ? [o.tool] : undefined;
   let text = "", usd = 0, stop = "";
+  let input: any = null;
   const citations: { title: string; url: string }[] = [];
   for (let turn = 0; turn < 5; turn++) {
     const left = o.deadline - Date.now();
@@ -115,7 +116,7 @@ async function claude(o: { system: string; prompt: string; maxTokens: number; se
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: MODEL(), max_tokens: o.maxTokens, system: o.system, messages, tools }),
+      body: JSON.stringify({ model: MODEL(), max_tokens: o.maxTokens, system: o.system, messages, tools, ...(o.tool ? { tool_choice: { type: "tool", name: o.tool.name } } : {}) }),
       signal: AbortSignal.timeout(left - 5000),
     });
     if (!res.ok) {
@@ -126,6 +127,7 @@ async function claude(o: { system: string; prompt: string; maxTokens: number; se
     const u = j.usage ?? {};
     usd += (u.input_tokens ?? 0) * PRICE.in + (u.output_tokens ?? 0) * PRICE.out + (u.server_tool_use?.web_search_requests ?? 0) * PRICE.search;
     for (const b of j.content ?? []) {
+      if (b.type === "tool_use" && o.tool && b.name === o.tool.name) input = b.input;
       if (b.type !== "text") continue;
       text += b.text;
       for (const c of b.citations ?? []) if (c.url) citations.push({ title: c.title, url: c.url });
@@ -134,7 +136,7 @@ async function claude(o: { system: string; prompt: string; maxTokens: number; se
     if (j.stop_reason === "pause_turn") { messages.push({ role: "assistant", content: j.content }); continue; }
     break;
   }
-  return { text, eur: usd * 0.92, citations, stop };
+  return { text, eur: usd * 0.92, citations, stop, input };
 }
 
 function extractJson(text: string): any {
@@ -159,8 +161,6 @@ async function prendi(db: Db, key: string, minuti: number) {
   return nuovo;
 }
 const segna = (db: Db, key: string, value: any) => db.from("settings").upsert({ key, value });
-
-const IDEAS_SPEC = ' "ideas": [ {"trend_name":"il trend di moda da cui parte","client_name":"nome esatto del cliente oppure null se è per @gab.riel.it o per le magliette","for_whom":"nome dell\'attività o del profilo","title":"...","hook":"la frase/immagine del primo secondo","format":"Reel 20s | Carosello 6 slide | Storia","script":"scaletta in 4-6 righe: slide per slide o secondo per secondo, con a chi lo manderà chi guarda","trend_index":0} ],  // 3 per @gab.riel.it (almeno 1 carosello), 1 per ogni cliente attivo';
 
 // ════════════════ il report del giorno ════════════════
 export async function report(db: Db, o: { force?: boolean; deadline: number }) {
@@ -258,13 +258,28 @@ ${JSON.stringify((Array.isArray(out.trends) ? out.trends : []).map((t: any, i: n
 CLIENTI ATTIVI: ${JSON.stringify((clients ?? []).map((c: any) => ({ name: c.name, business: c.business, notes: c.notes })))}
 VOTI SULLE IDEE PASSATE: ${JSON.stringify(iVotes ?? [])}
 
-Scrivi le idee pronte. Rispondi SOLO con questo JSON valido dentro <json></json> (virgolette doppie dentro i testi sostituite da «»):
-{
-${IDEAS_SPEC}
-}`,
+Scrivi le idee pronte e salvale con lo strumento salva_idee: 3 per @gab.riel.it (almeno 1 carosello) e 1 per ogni cliente attivo. Ogni idea per @gab.riel.it parte da un trend «di moda adesso» nascente o in salita. Nella scaletta: slide per slide o secondo per secondo, e a chi lo manderà chi guarda.`,
+        tool: {
+          name: "salva_idee", description: "Salva le idee pronte del giorno.",
+          input_schema: {
+            type: "object", required: ["ideas"],
+            properties: { ideas: { type: "array", items: {
+              type: "object", required: ["for_whom", "title", "hook", "format", "script"],
+              properties: {
+                trend_name: { type: "string", description: "il trend di moda da cui parte" },
+                trend_index: { type: "integer", description: "indice del trend nella lista" },
+                client_name: { type: ["string", "null"], description: "nome esatto del cliente, oppure null se è per @gab.riel.it" },
+                for_whom: { type: "string" }, title: { type: "string" },
+                hook: { type: "string", description: "la frase o l'immagine del primo secondo" },
+                format: { type: "string", description: "Reel 20s | Carosello 6 slide | Storia" },
+                script: { type: "string", description: "scaletta in 4-6 righe" },
+              },
+            } } },
+          },
+        },
       });
       eur += secondo.eur;
-      out.ideas = extractJson(secondo.text).ideas;
+      out.ideas = secondo.input?.ideas ?? [];
     } catch (e: any) { ideeErr = cut(e?.message, 160); }
 
     // ───── salvataggio ─────
