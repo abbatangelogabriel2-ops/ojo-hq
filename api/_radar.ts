@@ -3,6 +3,7 @@
 // Il nome inizia con "_": Vercel non lo espone come indirizzo e non lo conta tra le funzioni.
 import { anthropicKey, type Db } from "./_ai.js";
 import { sendPush } from "./_push.js";
+import { jsonrepair } from "jsonrepair";
 
 const MODEL = () => process.env.RADAR_MODEL || "claude-sonnet-5-5";
 const NICCHIE = ["ai_creator", "attivita_locali", "meme_magliette", "marketing"];
@@ -136,9 +137,10 @@ async function claude(o: { system: string; prompt: string; maxTokens: number; se
 }
 
 function extractJson(text: string): any {
-  const m = text.match(/<json>([\s\S]*?)<\/json>/) ?? text.match(/```json([\s\S]*?)```/) ?? text.match(/(\{[\s\S]*\})/);
+  const m = text.match(/<json>([\s\S]*?)(?:<\/json>|$)/) ?? text.match(/```json([\s\S]*?)```/) ?? text.match(/(\{[\s\S]*\})/);
   if (!m) throw new Error("nessun JSON nella risposta");
-  return JSON.parse(m[1].trim().replace(/,\s*([}\]])/g, "$1"));
+  const t = m[1].trim();
+  try { return JSON.parse(t); } catch { return JSON.parse(jsonrepair(t)); } // virgole, virgolette o testo tagliato: si ripara
 }
 
 async function scalaCrediti(db: Db, eur: number) {
@@ -227,7 +229,7 @@ NUMERI DEL SUO PROFILO: ${JSON.stringify(stats ?? [])}
 TREND GIÀ DATI QUESTA SETTIMANA: ${JSON.stringify((recentTrends ?? []).map((t: any) => t.title))}
 ACCOUNT GIÀ SEGUITI: ${JSON.stringify(watch ?? [])}
 
-Usa la ricerca web per verificare e completare (Italia e estero, Instagram, TikTok, YouTube Shorts, Reddit, novità degli strumenti AI video). Poi rispondi SOLO con questo JSON dentro <json></json>:
+Usa la ricerca web per verificare e completare (Italia e estero, Instagram, TikTok, YouTube Shorts, Reddit, novità degli strumenti AI video). Poi rispondi SOLO con questo JSON valido dentro <json></json> (niente commenti, virgolette doppie dentro i testi sostituite da «»):
 {
  "headline": "una frase: la cosa più importante di oggi",
  "summary": "5-8 righe: cosa sta succedendo e cosa deve fare Gabriel oggi",
@@ -238,7 +240,7 @@ Usa la ricerca web per verificare e completare (Italia e estero, Instagram, TikT
  "alert": null oppure {"title":"...","body":"..."}  // solo se qualcosa sta esplodendo e va sfruttato oggi
 }`;
 
-    const { text, eur, citations } = await claude({ system: GUARD + system, prompt, searches: 5, maxTokens: 9000, deadline: o.deadline });
+    const { text, eur, citations } = await claude({ system: GUARD + system, prompt, searches: 5, maxTokens: 12000, deadline: o.deadline });
     const out = extractJson(text);
 
     // ───── salvataggio ─────
