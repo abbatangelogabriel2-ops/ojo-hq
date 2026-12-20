@@ -106,7 +106,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 // RADAR. GET (lo chiama GitHub, senza chiavi): fa il giro solo se è l'ora giusta e non è già fatto.
 // POST con l'accesso di Gabriel: «Fallo adesso» dall'app RADAR (al massimo 3 volte al giorno).
 // ?stato=1 con l'accesso di Gabriel: com'è andato l'ultimo giro.
-const FORZATI_AL_GIORNO = 3;
+const FORZATI_AL_GIORNO = 6;
 async function radar(req: VercelRequest, res: VercelResponse, tipo: "radar" | "allarmi") {
   const deadline = Date.now() + 285e3;
   const db = service();
@@ -131,7 +131,7 @@ async function radar(req: VercelRequest, res: VercelResponse, tipo: "radar" | "a
       const { data: f } = await db.from("settings").select("value").eq("key", "radar_forzati").maybeSingle();
       const v: any = f?.value ?? {};
       const n = v.date === oggi ? Number(v.n) || 0 : 0;
-      if (n >= FORZATI_AL_GIORNO) return res.status(429).json({ errore: "Per oggi l'hai già rifatto 3 volte: riprova domani." });
+      if (n >= FORZATI_AL_GIORNO) return res.status(429).json({ errore: "Per oggi l'hai già rifatto 6 volte: riprova domani." });
       await db.from("settings").upsert({ key: "radar_forzati", value: { date: oggi, n: n + 1 } });
       force = true;
     }
