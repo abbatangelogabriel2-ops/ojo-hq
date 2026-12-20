@@ -107,7 +107,7 @@ async function claude(o: { system: string; prompt: string; maxTokens: number; se
     type: "web_search_20250305", name: "web_search", max_uses: o.searches,
     user_location: { type: "approximate", country: "IT", region: "Lombardia", city: "Tirano", timezone: "Europe/Rome" },
   }] : undefined;
-  let text = "", usd = 0;
+  let text = "", usd = 0, stop = "";
   const citations: { title: string; url: string }[] = [];
   for (let turn = 0; turn < 5; turn++) {
     const left = o.deadline - Date.now();
@@ -130,10 +130,11 @@ async function claude(o: { system: string; prompt: string; maxTokens: number; se
       text += b.text;
       for (const c of b.citations ?? []) if (c.url) citations.push({ title: c.title, url: c.url });
     }
+    stop = String(j.stop_reason ?? "");
     if (j.stop_reason === "pause_turn") { messages.push({ role: "assistant", content: j.content }); continue; }
     break;
   }
-  return { text, eur: usd * 0.92, citations };
+  return { text, eur: usd * 0.92, citations, stop };
 }
 
 function extractJson(text: string): any {
@@ -158,6 +159,8 @@ async function prendi(db: Db, key: string, minuti: number) {
   return nuovo;
 }
 const segna = (db: Db, key: string, value: any) => db.from("settings").upsert({ key, value });
+
+const IDEAS_SPEC = ' "ideas": [ {"trend_name":"il trend di moda da cui parte","client_name":"nome esatto del cliente oppure null se è per @gab.riel.it o per le magliette","for_whom":"nome dell\'attività o del profilo","title":"...","hook":"la frase/immagine del primo secondo","format":"Reel 20s | Carosello 6 slide | Storia","script":"scaletta in 4-6 righe: slide per slide o secondo per secondo, con a chi lo manderà chi guarda","trend_index":0} ],  // 3 per @gab.riel.it (almeno 1 carosello), 1 per ogni cliente attivo';
 
 // ════════════════ il report del giorno ════════════════
 export async function report(db: Db, o: { force?: boolean; deadline: number }) {
@@ -235,14 +238,34 @@ Usa la ricerca web. Le prime ricerche servono a trovare cosa va di moda adesso t
  "headline": "una frase: la cosa più importante di oggi",
  "summary": "5-8 righe: cosa sta succedendo e cosa deve fare Gabriel oggi",
  "trends": [ {"niche":"ai_creator|attivita_locali|meme_magliette|marketing","title":"...","why":"perché sale, con numeri se ci sono","how_to_use":"come lo usa Gabriel o un suo cliente","heat":0-100,"region":"IT|US|GLOBAL","links":[{"title":"...","url":"https://..."}]} ],  // 8-10 in totale: almeno 5 con niche meme_magliette (di moda adesso), gli altri divisi tra le altre nicchie
- "ideas": [ {"trend_name":"il trend di moda da cui parte","client_name":"nome esatto del cliente oppure null se è per @gab.riel.it o per le magliette","for_whom":"nome dell'attività o del profilo","title":"...","hook":"la frase/immagine del primo secondo","format":"Reel 20s | Carosello 6 slide | Storia","script":"scaletta in 4-6 righe: slide per slide o secondo per secondo, con a chi lo manderà chi guarda","trend_index":0} ],  // 3 per @gab.riel.it (almeno 1 carosello), 1 per ogni cliente attivo
  "lesson": {"title":"...","body":"una lezione concreta di strategia, psicologia o tecnica video, 6-10 righe","method_update":"una regola nuova da aggiungere a uno dei suoi metodi (scrivi a quale) oppure null"},
  "watch_accounts": [ {"platform":"instagram|tiktok|youtube","handle":"@...","niche":"...","why":"..."} ],  // 0-3 account nuovi da studiare, non già seguiti
  "alert": null oppure {"title":"...","body":"..."}  // solo se qualcosa sta esplodendo e va sfruttato oggi
 }`;
 
-    const { text, eur, citations } = await claude({ system: GUARD + system, prompt, searches: 7, maxTokens: 12000, deadline: o.deadline });
-    const out = extractJson(text);
+    const primo = await claude({ system: GUARD + system, prompt, searches: 7, maxTokens: 9000, deadline: o.deadline - 75e3 });
+    const out = extractJson(primo.text);
+    const citations = primo.citations;
+    let eur = primo.eur;
+    // Seconda chiamata, corta e senza ricerca: le idee pronte, costruite sui trend appena trovati.
+    let ideeErr: string | null = null;
+    try {
+      const secondo = await claude({
+        system: GUARD + system, searches: 0, maxTokens: 5000, deadline: o.deadline,
+        prompt: `Oggi è ${now.date}. Questi sono i trend trovati oggi (l'indice parte da 0):
+${JSON.stringify((Array.isArray(out.trends) ? out.trends : []).map((t: any, i: number) => ({ i, niche: t.niche, title: t.title, why: t.why, how_to_use: t.how_to_use })))}
+
+CLIENTI ATTIVI: ${JSON.stringify((clients ?? []).map((c: any) => ({ name: c.name, business: c.business, notes: c.notes })))}
+VOTI SULLE IDEE PASSATE: ${JSON.stringify(iVotes ?? [])}
+
+Scrivi le idee pronte. Rispondi SOLO con questo JSON valido dentro <json></json> (virgolette doppie dentro i testi sostituite da «»):
+{
+${IDEAS_SPEC}
+}`,
+      });
+      eur += secondo.eur;
+      out.ideas = extractJson(secondo.text).ideas;
+    } catch (e: any) { ideeErr = cut(e?.message, 160); }
 
     // ───── salvataggio ─────
     if (done) {
@@ -284,7 +307,7 @@ Usa la ricerca web. Le prime ricerche servono a trovare cosa va di moda adesso t
     });
     if (eRep) throw new Error("salvataggio: " + eRep.message);
     await scalaCrediti(db, eur);
-    await segna(db, "radar_giro", { at: null, ultimo: new Date().toISOString(), esito: "ok", costo: Number(eur.toFixed(3)), persi: persi.length, primoErrore: cut(persi[0], 200) || null });
+    await segna(db, "radar_giro", { at: null, ultimo: new Date().toISOString(), esito: "ok", costo: Number(eur.toFixed(3)), persi: persi.length + (ideeErr ? 1 : 0), primoErrore: cut(ideeErr ? "idee: " + ideeErr : persi[0], 200) || null, trend: trendIds.length, idee: Array.isArray(out.ideas) ? out.ideas.length : 0, stop: primo.stop });
 
     await sendPush(db, { title: "RADAR · report pronto", body: cut(out.headline, 160), url: "./#/", tag: "radar-report" }, { app: "radar", roles: ["admin"] });
     if (out.alert?.title) await sendPush(db, { title: "🔥 " + cut(out.alert.title, 60), body: cut(out.alert.body, 160), url: "./#/allarmi", tag: "radar-alert" }, { app: "radar", roles: ["admin"] });
@@ -336,5 +359,5 @@ export async function statoGiro(db: Db) {
   const { data } = await db.from("settings").select("value").eq("key", "radar_giro").maybeSingle();
   const v: any = data?.value ?? {};
   const inCorso = Boolean(v.at && Date.now() - Date.parse(v.at) < 6 * 60e3);
-  return { inCorso, ultimo: v.ultimo ?? null, esito: v.esito ?? null, errore: v.esito === "errore" ? v.errore ?? null : v.persi ? `${v.persi} righe non salvate: ${v.primoErrore}` : null, chiave: Boolean(await anthropicKey()) };
+  return { trend: v.trend ?? null, idee: v.idee ?? null, inCorso, ultimo: v.ultimo ?? null, esito: v.esito ?? null, errore: v.esito === "errore" ? v.errore ?? null : v.persi ? `${v.persi} righe non salvate: ${v.primoErrore}` : null, chiave: Boolean(await anthropicKey()) };
 }
