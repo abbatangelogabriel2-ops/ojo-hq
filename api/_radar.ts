@@ -241,13 +241,13 @@ ACCOUNT GIÀ SEGUITI: ${JSON.stringify(watch ?? [])}
 
 Usa la ricerca web. Le prime ricerche servono a trovare cosa va di moda adesso tra la gente: cerca le raccolte settimanali dei trend di TikTok e Instagram Reels di questa settimana (in inglese e in italiano), i suoni e i formati in salita, i fatti italiani di cui si parla sui social. Solo dopo, una o due ricerche per le novità di settore. Poi scrivi i tuoi APPUNTI DI RICERCA in testo semplice, senza JSON: per ogni trend trovato nome, com'è fatto, numeri, fase, regione e gli indirizzi web completi delle fonti; poi la cultura pop, i fatti italiani, le ricorrenze dei prossimi 10 giorni; in fondo cosa dicono i numeri veri del suo profilo. Massimo 900 parole, fitto di fatti.`;
 
-    const primo = await claude({ system: GUARD + system, prompt, searches: 7, maxTokens: 5000, deadline: o.deadline - 120e3 });
+    const primo = await claude({ system: GUARD + system, prompt, searches: 7, maxTokens: 5000, deadline: o.deadline - 150e3 });
     const citations = primo.citations;
     let eur = primo.eur;
     const ideeErr: string | null = null;
     // Seconda chiamata, senza ricerca: mette in ordine gli appunti dentro uno strumento, così il formato è sempre valido.
     const secondo = await claude({
-      system: GUARD + system, searches: 0, maxTokens: 12000, deadline: o.deadline,
+      system: GUARD + system, searches: 0, maxTokens: 8000, deadline: o.deadline - 70e3,
       prompt: `Oggi è ${now.date}. Questi sono gli appunti della ricerca di oggi:
 ${primo.text.slice(0, 14000)}
 
@@ -258,12 +258,11 @@ NUMERI VERI DEI SUOI POST (Metricool): ${JSON.stringify(numeri ?? "non ancora ca
 
 Devi chiamare lo strumento salva_report una volta sola, con tutto il report dentro: non rispondere con testo.
 - trends: 8-10, almeno 5 con niche meme_magliette (di moda adesso, cultura pop compresa). In why inizia con la fase (nascente, in salita, al picco) e metti i numeri. In how_to_use incrocia il trend con ciò che sul suo profilo ha funzionato.
-- ideas: 5 per @gab.riel.it (almeno 2 caroselli e 2 reel) e 1 per ogni cliente attivo, ordinate dalla più forte. Ognuna è un CONCEPT completo che incrocia un trend nascente o in salita con una cosa che da lui ha già funzionato. Mai il trend copiato pari pari. Almeno una parte dal fatto di cultura pop più grande del momento. Nella scaletta, in quest'ordine: le slide o i secondi; «Perché può girare:» legato ai suoi numeri; «Lo mandano a:» destinatario preciso; «Rischio:» il punto debole detto con onestà.
 - summary: 5-8 righe, cosa succede e cosa deve fare oggi. lesson: una lezione concreta ricavata dai suoi numeri veri.`,
       tool: {
         name: "salva_report", description: "Salva il report del giorno di RADAR.",
         input_schema: {
-          type: "object", required: ["headline", "summary", "trends", "ideas", "lesson"],
+          type: "object", required: ["headline", "summary", "trends", "lesson"],
           properties: {
             headline: { type: "string" }, summary: { type: "string" },
             trends: { type: "array", minItems: 8, items: { type: "object", required: ["niche", "title", "why", "how_to_use", "heat"], properties: {
@@ -271,13 +270,6 @@ Devi chiamare lo strumento salva_report una volta sola, con tutto il report dent
               heat: { type: "integer" }, region: { type: "string", enum: ["IT", "US", "GLOBAL"] },
               links: { type: "array", items: { type: "object", properties: { title: { type: "string" }, url: { type: "string" } } } },
             } } },
-            ideas: { type: "array", minItems: 5, items: { type: "object", required: ["for_whom", "title", "hook", "format", "script"], properties: {
-                trend_name: { type: "string" }, trend_index: { type: "integer", description: "indice del trend nella lista trends, da 0" },
-                client_name: { type: ["string", "null"], description: "nome esatto del cliente, oppure null se è per @gab.riel.it" },
-                for_whom: { type: "string" }, title: { type: "string" }, hook: { type: "string", description: "frase o immagine del primo secondo" },
-                format: { type: "string", description: "Reel 20s | Carosello 6 slide | Storia" },
-                script: { type: "string", description: "scaletta, poi Perché può girare, Lo mandano a, Rischio" },
-              } } },
             lesson: { type: "object", required: ["title", "body"], properties: { title: { type: "string" }, body: { type: "string" }, method_update: { type: ["string", "null"] } } },
             watch_accounts: { type: "array", items: { type: "object", properties: { platform: { type: "string" }, handle: { type: "string" }, niche: { type: "string" }, why: { type: "string" } } } },
             alert: { type: ["object", "null"], properties: { title: { type: "string" }, body: { type: "string" } } },
@@ -289,6 +281,33 @@ Devi chiamare lo strumento salva_report una volta sola, con tutto il report dent
     let out: any = secondo.input;
     if (!out) { try { out = extractJson(secondo.text); } catch { /* resta vuoto */ } }
     if (!out || !Array.isArray(out.trends)) throw new Error("il modello non ha salvato il report (" + secondo.stop + ")");
+    // Terza chiamata, solo le idee: ha tutto lo spazio per svilupparle bene.
+    let stop3 = "";
+    try {
+      const terzo = await claude({
+        system: GUARD + system, searches: 0, maxTokens: 9000, deadline: o.deadline,
+        prompt: `Oggi è ${now.date}. I trend di oggi (l'indice parte da 0):
+${JSON.stringify(out.trends.map((t: any, i: number) => ({ i, niche: t.niche, title: t.title, why: t.why, how_to_use: t.how_to_use })))}
+
+CLIENTI ATTIVI: ${JSON.stringify((clients ?? []).map((c: any) => ({ name: c.name, business: c.business, notes: c.notes })))}
+VOTI SULLE IDEE PASSATE: ${JSON.stringify(iVotes ?? [])}
+NUMERI VERI DEI SUOI POST (Metricool): ${JSON.stringify(numeri ?? "non ancora caricati")}
+
+Devi chiamare lo strumento salva_idee una volta sola, con tutte le idee dentro: non rispondere con testo.
+- ideas: 5 per @gab.riel.it (almeno 2 caroselli e 2 reel) e 1 per ogni cliente attivo, ordinate dalla più forte. Ognuna è un CONCEPT completo che incrocia un trend nascente o in salita con una cosa che da lui ha già funzionato. Mai il trend copiato pari pari. Almeno una parte dal fatto di cultura pop più grande del momento. Nella scaletta, in quest'ordine: le slide o i secondi; «Perché può girare:» legato ai suoi numeri; «Lo mandano a:» destinatario preciso; «Rischio:» il punto debole detto con onestà.`,
+        tool: { name: "salva_idee", description: "Salva le idee pronte del giorno.", input_schema: { type: "object", required: ["ideas"], properties: { ideas: { type: "array", minItems: 5, items: { type: "object", required: ["for_whom", "title", "hook", "format", "script"], properties: {
+                trend_name: { type: "string" }, trend_index: { type: "integer", description: "indice del trend nella lista trends, da 0" },
+                client_name: { type: ["string", "null"], description: "nome esatto del cliente, oppure null se è per @gab.riel.it" },
+                for_whom: { type: "string" }, title: { type: "string" }, hook: { type: "string", description: "frase o immagine del primo secondo" },
+                format: { type: "string", description: "Reel 20s | Carosello 6 slide | Storia" },
+                script: { type: "string", description: "scaletta, poi Perché può girare, Lo mandano a, Rischio" },
+              } } } } } },
+      });
+      eur += terzo.eur; stop3 = terzo.stop;
+      let idee: any = terzo.input?.ideas;
+      if (!Array.isArray(idee)) { try { idee = extractJson(terzo.text).ideas; } catch { /* niente */ } }
+      out.ideas = Array.isArray(idee) ? idee : [];
+    } catch (e: any) { stop3 = "errore: " + cut(e?.message, 120); out.ideas = []; }
 
     // ───── salvataggio ─────
     if (done) {
@@ -330,7 +349,7 @@ Devi chiamare lo strumento salva_report una volta sola, con tutto il report dent
     });
     if (eRep) throw new Error("salvataggio: " + eRep.message);
     await scalaCrediti(db, eur);
-    await segna(db, "radar_giro", { at: null, ultimo: new Date().toISOString(), esito: "ok", costo: Number(eur.toFixed(3)), persi: persi.length + (ideeErr ? 1 : 0), primoErrore: cut(ideeErr ? "idee: " + ideeErr : persi[0], 200) || null, trend: trendIds.length, idee: Array.isArray(out.ideas) ? out.ideas.length : 0, stop: primo.stop });
+    await segna(db, "radar_giro", { at: null, ultimo: new Date().toISOString(), esito: "ok", costo: Number(eur.toFixed(3)), persi: persi.length + (ideeErr ? 1 : 0), primoErrore: cut(ideeErr ? "idee: " + ideeErr : persi[0], 200) || null, trend: trendIds.length, idee: Array.isArray(out.ideas) ? out.ideas.length : 0, stop: [primo.stop, secondo.stop, stop3].join(" / ") });
 
     await sendPush(db, { title: "RADAR · report pronto", body: cut(out.headline, 160), url: "./#/", tag: "radar-report" }, { app: "radar", roles: ["admin"] });
     if (out.alert?.title) await sendPush(db, { title: "🔥 " + cut(out.alert.title, 60), body: cut(out.alert.body, 160), url: "./#/allarmi", tag: "radar-alert" }, { app: "radar", roles: ["admin"] });
@@ -382,7 +401,7 @@ export async function statoGiro(db: Db) {
   const { data } = await db.from("settings").select("value").eq("key", "radar_giro").maybeSingle();
   const v: any = data?.value ?? {};
   const inCorso = Boolean(v.at && Date.now() - Date.parse(v.at) < 6 * 60e3);
-  return { trend: v.trend ?? null, idee: v.idee ?? null, inCorso, ultimo: v.ultimo ?? null, esito: v.esito ?? null, errore: v.esito === "errore" ? v.errore ?? null : v.persi ? `${v.persi} righe non salvate: ${v.primoErrore}` : null, chiave: Boolean(await anthropicKey()) };
+  return { trend: v.trend ?? null, idee: v.idee ?? null, stop: v.stop ?? null, inCorso, ultimo: v.ultimo ?? null, esito: v.esito ?? null, errore: v.esito === "errore" ? v.errore ?? null : v.persi ? `${v.persi} righe non salvate: ${v.primoErrore}` : null, chiave: Boolean(await anthropicKey()) };
 }
 
 /** I numeri veri dei post (da Metricool), caricati da Gabriel o da Claude: RADAR li legge a ogni report. */

@@ -112,7 +112,7 @@ async function radar(req: VercelRequest, res: VercelResponse, tipo: "radar" | "a
   const db = service();
   let force = false;
   // Stato pubblico dell'ultimo giro: solo esito e ora, nessun dato.
-  if (req.query?.stato && !req.headers.authorization) { const s = await statoGiro(db); return res.status(200).json({ inCorso: s.inCorso, ultimo: s.ultimo, esito: s.esito, errore: s.errore, trend: s.trend, idee: s.idee }); }
+  if (req.query?.stato && !req.headers.authorization) { const s = await statoGiro(db); return res.status(200).json({ inCorso: s.inCorso, ultimo: s.ultimo, esito: s.esito, errore: s.errore, trend: s.trend, idee: s.idee, stop: (s as any).stop }); }
   if (req.method === "POST" || req.query?.stato) {
     const auth = String(req.headers.authorization ?? "");
     const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
