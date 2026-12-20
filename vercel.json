@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "api/promemoria.ts": {
+      "maxDuration": 300
+    }
+  },
   "headers": [
     {
       "source": "/((?!agente).*)",

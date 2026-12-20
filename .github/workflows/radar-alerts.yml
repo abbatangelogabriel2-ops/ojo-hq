@@ -1,29 +1,16 @@
 name: RADAR allarmi
 on:
   schedule:
-    - cron: "5 7-21/3 * * *"   # ogni 3 ore di giorno
+    - cron: "5 7-21/3 * * *"   # ogni 3 ore di giorno (il sito controlla al massimo una volta ogni 2 ore e mezza)
   workflow_dispatch:
-# Il lavoro legge solo il codice: non può scrivere nel repository.
-permissions:
-  contents: read
+# Non serve nessuna chiave: il controllo lo fa il sito (api/promemoria?tipo=allarmi).
+permissions: {}
 concurrency:
-  group: alerts
+  group: radar-alerts
   cancel-in-progress: false
 jobs:
   alerts:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with: { node-version: 22, cache: npm }
-      - run: npm ci --omit=dev
-      - run: node scripts/radar-alerts.mjs
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          RADAR_MODEL: ${{ vars.RADAR_MODEL }}
-          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
-          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
-          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+      - run: curl -fsS --max-time 200 "https://ojo-hq.vercel.app/api/promemoria?tipo=allarmi"

@@ -4,6 +4,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { service, supaUrl } from "./_ai.js";
 import { sendPush, type Msg } from "./_push.js";
+import { allarmi, report, statoGiro } from "./_radar.js";
 
 type Db = ReturnType<typeof service>;
 
@@ -90,11 +91,49 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   if (req.method !== "GET" && req.method !== "POST") { res.setHeader("Allow", "GET, POST"); return res.status(405).json({ errore: "metodo" }); }
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !supaUrl()) return res.status(503).json({ errore: "non_attiva" });
+  const tipo = String(req.query?.tipo ?? "");
+  if (tipo === "radar" || tipo === "allarmi") return radar(req, res, tipo);
   try {
     const r = await giro(service());
     // Fuori si dice solo che il giro è fatto: nessun nome, nessun dato.
     return res.status(200).json({ ok: true, saltato: Boolean((r as any).saltato) });
   } catch {
     return res.status(500).json({ ok: false });
+  }
+}
+
+// RADAR. GET (lo chiama GitHub, senza chiavi): fa il giro solo se è l'ora giusta e non è già fatto.
+// POST con l'accesso di Gabriel: «Fallo adesso» dall'app RADAR (al massimo 3 volte al giorno).
+// ?stato=1 con l'accesso di Gabriel: com'è andato l'ultimo giro.
+const FORZATI_AL_GIORNO = 3;
+async function radar(req: VercelRequest, res: VercelResponse, tipo: "radar" | "allarmi") {
+  const deadline = Date.now() + 285e3;
+  const db = service();
+  let force = false;
+  if (req.method === "POST" || req.query?.stato) {
+    const auth = String(req.headers.authorization ?? "");
+    const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+    if (!token || token.length > 4000) return res.status(401).json({ errore: "accesso" });
+    const { data: u, error } = await db.auth.getUser(token);
+    if (error || !u?.user) return res.status(401).json({ errore: "accesso" });
+    const { data: p } = await db.from("profiles").select("role").eq("id", u.user.id).maybeSingle();
+    if (p?.role !== "admin") return res.status(403).json({ errore: "solo_admin" });
+    if (req.query?.stato) return res.status(200).json(await statoGiro(db));
+    if (tipo === "radar") {
+      const oggi = rome().date;
+      const { data: f } = await db.from("settings").select("value").eq("key", "radar_forzati").maybeSingle();
+      const v: any = f?.value ?? {};
+      const n = v.date === oggi ? Number(v.n) || 0 : 0;
+      if (n >= FORZATI_AL_GIORNO) return res.status(429).json({ errore: "Per oggi l'hai già rifatto 3 volte: riprova domani." });
+      await db.from("settings").upsert({ key: "radar_forzati", value: { date: oggi, n: n + 1 } });
+      force = true;
+    }
+  }
+  try {
+    const r = tipo === "radar" ? await report(db, { force, deadline }) : await allarmi(db, { deadline });
+    return res.status(200).json(r);
+  } catch (e: any) {
+    // Solo un messaggio corto: niente dati dei clienti.
+    return res.status(500).json({ fatto: false, errore: String(e?.message ?? "errore").slice(0, 200) });
   }
 }

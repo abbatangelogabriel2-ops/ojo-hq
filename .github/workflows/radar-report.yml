@@ -1,38 +1,17 @@
 name: RADAR report del giorno
 on:
   schedule:
-    - cron: "20 10,11 * * *"   # 12:20 a Roma (lo script salta il giro sbagliato tra ora legale e solare)
+    - cron: "20 10-13 * * *"   # dalle 11:20 alle 15:20 a Roma: il sito fa il report solo dopo le 12 e una volta al giorno (i giri dopo servono se il primo non riesce)
   workflow_dispatch:
-    inputs:
-      force:
-        description: "Rifai il report adesso"
-        type: boolean
-        default: true
-# Il lavoro legge solo il codice: non può scrivere nel repository.
-permissions:
-  contents: read
+# Non serve nessuna chiave: il report lo fa il sito (api/promemoria?tipo=radar) con le chiavi che stanno su Vercel
+# e la chiave di Claude incollata in REGIA.
+permissions: {}
 concurrency:
-  group: report
+  group: radar-report
   cancel-in-progress: false
 jobs:
   report:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 7
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with: { node-version: 22, cache: npm }
-      - run: npm ci --omit=dev
-      - run: node scripts/radar-report.mjs
-        env:
-          FORCE: ${{ inputs.force }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          RADAR_MODEL: ${{ vars.RADAR_MODEL }}
-          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
-          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
-          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
-          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
-          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      - run: curl -fsS --max-time 300 "https://ojo-hq.vercel.app/api/promemoria?tipo=radar"

@@ -60,9 +60,10 @@ function Today() {
           <div className="t-label">Report del giorno</div>
           <div className="t-title" style={{ fontSize: 22, margin: "8px 0" }}>{rep.headline}</div>
           <div className="prose small">{rep.summary}</div>
-          {rep.date !== today() && <p className="small" style={{ color: "var(--amber)" }}>Il report di oggi arriva alle 13.</p>}
+          {rep.date !== today() && <p className="small" style={{ color: "var(--amber)" }}>Il report di oggi arriva verso le 13.</p>}
+          <Giro primo={false} />
         </div>
-      ) : <div className="card"><p className="mute">Il primo report arriva oggi alle 13, oppure quando lo avvii da GitHub.</p></div>}
+      ) : <div className="card"><p className="mute">Il report arriva da solo ogni giorno verso le 13. Il primo puoi farlo partire subito.</p><Giro primo /></div>}
       <div className="t-h2">Cosa sale</div>
       <div className="chips" style={{ marginBottom: 12 }}>
         <button className={"chip" + (niche === "tutte" ? " on" : "")} onClick={() => setNiche("tutte")}>Tutte</button>
@@ -199,7 +200,7 @@ function Sources() {
       <div className="top"><div className="brand">Fonti</div><a className="btn sm" href="../regia/">REGIA ›</a></div>
       <div className="card">
         <div className="t-label">Dove guarda RADAR</div>
-        <p className="small">Google Trends (Italia e mondo), Reddit, YouTube Shorts, TikTok e Instagram (con Apify), più la ricerca web di Claude. Studia 4 nicchie e i numeri dei tuoi post.</p>
+        <p className="small">Google Trends (Italia e mondo), Reddit e la ricerca web di Claude; YouTube Shorts, TikTok e Instagram quando aggiungi le loro chiavi. Studia 4 nicchie e i numeri dei tuoi post.</p>
         {rep && <p className="small mute">Ultimo report: {fmtDay(rep.date)}{rep.cost_eur != null ? ` · costo ${Number(rep.cost_eur).toFixed(2).replace(".", ",")} €` : ""}</p>}
         {rep && rep.sources?.length > 0 && <p className="small mute">Fonti usate: {rep.sources.join(", ")}</p>}
       </div>
@@ -228,5 +229,39 @@ function Sources() {
           : <button className="row" onClick={() => supabase!.auth.signOut()}><span className="grow title red">Esci</span></button>}
       </div>
     </>
+  );
+}
+
+// «Fallo adesso»: chiede al sito di rifare il report di oggi (2-4 minuti). Dice anche se l'ultimo giro è andato male.
+function Giro({ primo }: { primo: boolean }) {
+  const [st, setSt] = useState<{ inCorso: boolean; esito: string | null; errore: string | null; chiave: boolean } | null>(null);
+  const [lavoro, setLavoro] = useState(false);
+  const token = async () => (await supabase?.auth.getSession())?.data.session?.access_token ?? "";
+  const leggi = async () => {
+    if (DEMO || !supabase) return;
+    try { const r = await fetch("/api/promemoria?tipo=radar&stato=1", { headers: { authorization: "Bearer " + (await token()) } }); if (r.ok) setSt(await r.json()); } catch { /* niente */ }
+  };
+  useEffect(() => { leggi(); }, []);
+  if (DEMO || !supabase) return null;
+  const parti = async () => {
+    setLavoro(true);
+    toast("Ci vogliono 2-4 minuti: puoi chiudere l'app, ti arriva la notifica.");
+    try {
+      const r = await fetch("/api/promemoria?tipo=radar", { method: "POST", headers: { authorization: "Bearer " + (await token()) } });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.fatto) { toast(`Report pronto: ${j.trend} trend e ${j.idee} idee.`); setTimeout(() => location.reload(), 1200); return; }
+      toast(j.errore || (j.motivo === "già in corso" ? "Lo sta già facendo: aspetta un paio di minuti." : j.motivo ? "Non partito: " + j.motivo : "Non è riuscito: riprova tra poco."));
+    } catch { toast("Il collegamento si è interrotto: se stava lavorando, il report arriva lo stesso tra poco."); }
+    setLavoro(false);
+    leggi();
+  };
+  return (
+    <div className="mt">
+      {st && !st.chiave && <p className="small" style={{ color: "var(--amber)" }}>Manca la chiave di Claude: si incolla in REGIA → Altro → Stato.</p>}
+      {st?.esito === "errore" && <p className="small" style={{ color: "var(--amber)" }}>L'ultimo giro non è riuscito{st.errore ? ` (${st.errore})` : ""}. Riprova.</p>}
+      <button className={"btn sm" + (primo ? " primary" : "")} disabled={lavoro || st?.inCorso || st?.chiave === false} onClick={parti}>
+        {lavoro || st?.inCorso ? "Sto facendo il report…" : primo ? "Fai il primo report adesso" : "Rifallo adesso"}
+      </button>
+    </div>
   );
 }
