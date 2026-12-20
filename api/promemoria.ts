@@ -5,7 +5,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { service, supaUrl } from "./_ai.js";
 import { sendPush, type Msg } from "./_push.js";
 import { waitUntil } from "@vercel/functions";
-import { allarmi, report, statoGiro } from "./_radar.js";
+import { allarmi, report, salvaNumeri, statoGiro } from "./_radar.js";
 
 type Db = ReturnType<typeof service>;
 
@@ -122,6 +122,10 @@ async function radar(req: VercelRequest, res: VercelResponse, tipo: "radar" | "a
     const { data: p } = await db.from("profiles").select("role").eq("id", u.user.id).maybeSingle();
     if (p?.role !== "admin") return res.status(403).json({ errore: "solo_admin" });
     if (req.query?.stato) return res.status(200).json(await statoGiro(db));
+    if (req.query?.numeri) {
+      try { return res.status(200).json(await salvaNumeri(db, (req.body && typeof req.body === "object") ? req.body : String(req.body ?? ""))); }
+      catch (e: any) { return res.status(400).json({ errore: String(e?.message ?? "non valido").slice(0, 160) }); }
+    }
     if (tipo === "radar") {
       const oggi = rome().date;
       const { data: f } = await db.from("settings").select("value").eq("key", "radar_forzati").maybeSingle();

@@ -204,6 +204,7 @@ function Sources() {
         {rep && <p className="small mute">Ultimo report: {fmtDay(rep.date)}{rep.cost_eur != null ? ` · costo ${Number(rep.cost_eur).toFixed(2).replace(".", ",")} €` : ""}</p>}
         {rep && rep.sources?.length > 0 && <p className="small mute">Fonti usate: {rep.sources.join(", ")}</p>}
       </div>
+      <Numeri />
       <div className="t-h2">Account che studia</div>
       <div className="rows">
         {acc.length ? (acc as Row[]).map((a) => (
@@ -263,6 +264,37 @@ function Giro({ primo }: { primo: boolean }) {
       <button className={"btn sm" + (primo ? " primary" : "")} disabled={lavoro || st?.inCorso || st?.chiave === false} onClick={parti}>
         {lavoro || st?.inCorso ? "Sto facendo il report…" : primo ? "Fai il primo report adesso" : "Rifallo adesso"}
       </button>
+    </div>
+  );
+}
+
+// I numeri veri dei post presi da Metricool: RADAR li usa per capire quali trend valgono per questo profilo.
+function Numeri() {
+  const { rows, reload } = useList("settings");
+  const v: any = (rows as Row[]).find((r: any) => r.key === "profilo_numeri")?.value;
+  const [apri, setApri] = useState(false);
+  const [txt, setTxt] = useState("");
+  if (DEMO || !supabase) return null;
+  const salva = async () => {
+    try {
+      const token = (await supabase!.auth.getSession()).data.session?.access_token ?? "";
+      const r = await fetch("/api/promemoria?tipo=radar&numeri=1", { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: txt });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return toast(j.errore || "Non salvati.");
+      toast(`Numeri salvati: ${j.post} post.`); setTxt(""); setApri(false); reload();
+    } catch { toast("Non salvati: riprova."); }
+  };
+  return (
+    <div className="card mt">
+      <div className="t-label">I numeri del tuo profilo</div>
+      <p className="small">{v?.post?.length ? `${v.post.length} post da ${v.fonte ?? "Metricool"}, aggiornati il ${fmtDay(v.aggiornato)}. RADAR li usa per scegliere i trend e le idee.` : "Non ancora caricati: senza, RADAR non sa cosa funziona da te."}</p>
+      <button className="btn sm" onClick={() => setApri(!apri)}>{apri ? "Chiudi" : "Aggiorna"}</button>
+      {apri && (
+        <div className="mt">
+          <textarea aria-label="Numeri del profilo" value={txt} onChange={(e) => setTxt(e.target.value)} rows={5} style={{ width: "100%" }} placeholder="Incolla qui i numeri che ti prepara Claude" />
+          <button className="btn sm primary mt" disabled={txt.trim().length < 20} onClick={salva}>Salva i numeri</button>
+        </div>
+      )}
     </div>
   );
 }

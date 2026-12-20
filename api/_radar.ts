@@ -184,8 +184,11 @@ export async function report(db: Db, o: { force?: boolean; deadline: number }) {
       db.from("ideas").select("title,for_whom,format,vote,sent_to_regia").gte("date", since).or("vote.not.is.null,sent_to_regia.eq.true"),
       db.from("lessons").select("title,vote,method_status").gte("date", since),
       db.from("watch_accounts").select("platform,handle,niche"),
-      db.from("trends").select("title").gte("date", new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)),
+      db.from("trends").select("title,heat,date").gte("date", new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)),
     ]);
+
+    const { data: numRow } = await db.from("settings").select("value").eq("key", "profilo_numeri").maybeSingle();
+    const numeri: any = numRow?.value ?? null;
 
     // ───── raccolta dati (in parallelo, ogni fonte ha il suo tempo massimo) ─────
     const sources: string[] = [];
@@ -213,8 +216,10 @@ export async function report(db: Db, o: { force?: boolean; deadline: number }) {
     // ───── il cervello ─────
     const system = `Sei RADAR, l'analista di trend personale di Gabriel: 22 anni, Tirano (Valtellina), crea video e immagini con l'AI (Higgsfield, cinema realistico), fa strategia social per attività locali e vende agenti AI. Il suo profilo è @gab.riel.it (pubblico in Valtellina, serie con il personaggio "Capo", la valigia e la creatura Loco; film dei paesi della Valtellina). Lato: magliette con frasi-meme su TikTok Shop.
 Le sue 4 nicchie: meme_magliette = DI MODA ADESSO (formati, meme, suoni, sfide, fatti e discorsi che la gente comune sta guardando e mandando agli amici questa settimana su Instagram e TikTok, in Italia e nel mondo), ai_creator (video AI e creator), attivita_locali (attività locali), marketing (marketing e strategie).
-LA PRIMA COSA CHE CONTA: cosa va di moda ADESSO tra gli spettatori, non tra gli addetti ai lavori. Novità di strumenti AI, regole delle piattaforme e notizie di settore interessano a Gabriel ma non a chi guarda: mettile nel riassunto in una riga, non costruirci sopra le idee. Almeno metà dei trend deve essere «di moda adesso», ognuno con: come si chiama, com'è fatto (cosa si vede nei primi 2 secondi), quanto è grande (numeri: video, visualizzazioni, crescita), a che punto è (nascente, in salita, al picco, in calo: scrivilo all'inizio del campo why) e un esempio con link. Scarta i trend in calo. Ogni idea per @gab.riel.it parte da un trend nascente o in salita e dice quale; l'angolo di Gabriel è sempre lo stesso: quel trend rifatto con l'AI realistica oppure portato in Valtellina, così resta suo e non è una copia.
-Regole: scrivi in italiano semplice e diretto, frasi corte. Niente fuffa: ogni trend deve essere verificabile (dai link). Distingui ciò che sale davvero da ciò che è solo rumore. Le idee devono essere fattibili da una persona sola con l'AI e un telefono, pensate per la Valtellina quando ha senso. Ogni idea ha un gancio forte per il primo secondo. Non ripetere i trend già dati negli ultimi 7 giorni salvo grandi novità. Priorità di Gabriel fino a fine febbraio 2027: trovare clienti a canone mensile e vendere agenti AI ad attività della Valtellina (hotel, B&B, ristoranti, artigiani, produttori); magliette e altri progetti sono in pausa, quindi per quella nicchia bastano 1-2 righe. Almeno una delle idee per @gab.riel.it deve servire a far scrivere un titolare di attività. I video fatti con l'AI che sembrano veri vanno pubblicati con la scritta che sono creati con l'AI. Impara dai voti: dai più spazio a ciò che ha votato 👍 e meno a ciò che ha votato 👎. Sii veloce: poche ricerche mirate, poi scrivi.`;
+LA PRIMA COSA CHE CONTA: cosa va di moda ADESSO tra gli spettatori, non tra gli addetti ai lavori. Novità di strumenti AI, regole delle piattaforme e notizie di settore interessano a Gabriel ma non a chi guarda: mettile nel riassunto in una riga, non costruirci sopra le idee. COPERTURA OBBLIGATORIA, controlla ogni voce prima di rispondere: 1) i formati, meme, suoni e sfide più grandi della settimana su TikTok e Reels; 2) la cultura pop di cui parlano tutti: film e serie appena usciti o in uscita, musica, sport, videogiochi, personaggi (un film enorme appena uscito va SEMPRE in lista, con i meme che ha generato); 3) i fatti italiani che girano sui social; 4) le ricorrenze dei prossimi 10 giorni. Se una voce non ha niente di forte, scrivilo nel riassunto.
+COSA FUNZIONA DAVVERO SUL SUO PROFILO: lo dicono i NUMERI VERI DEI SUOI POST qui sotto, e vincono su ogni regola generale. Guarda quali hanno più invii ogni 100 visualizzazioni e più visualizzazioni, quali meno, e capisci il perché (argomento, formato, gancio). Un trend vale per lui solo se si può incrociare con ciò che sul suo profilo ha già funzionato. Dillo nel campo how_to_use: «da noi ha funzionato X, quindi…».
+Almeno metà dei trend deve essere «di moda adesso», ognuno con: come si chiama, com'è fatto (cosa si vede nei primi 2 secondi), quanto è grande (numeri: video, visualizzazioni, crescita), a che punto è (nascente, in salita, al picco, in calo: scrivilo all'inizio del campo why) e un esempio con link. Scarta i trend in calo. Ogni idea per @gab.riel.it parte da un trend nascente o in salita e dice quale; l'angolo di Gabriel è sempre lo stesso: quel trend rifatto con l'AI realistica oppure portato in Valtellina, così resta suo e non è una copia.
+Regole: scrivi in italiano semplice e diretto, frasi corte. Niente fuffa: ogni trend deve essere verificabile (dai link). Distingui ciò che sale davvero da ciò che è solo rumore. Le idee devono essere fattibili da una persona sola con l'AI e un telefono, pensate per la Valtellina quando ha senso. Ogni idea ha un gancio forte per il primo secondo. Un trend già dato nei giorni scorsi che è ancora vivo RESTA in lista, con fase e numeri aggiornati: non toglierlo solo perché l'hai già scritto. Toglilo solo quando è in calo. Segna con «NUOVO:» all'inizio del titolo quelli comparsi oggi. Priorità di Gabriel fino a fine febbraio 2027: trovare clienti a canone mensile e vendere agenti AI ad attività della Valtellina (hotel, B&B, ristoranti, artigiani, produttori); magliette e altri progetti sono in pausa, quindi per quella nicchia bastano 1-2 righe. Almeno una delle idee per @gab.riel.it deve servire a far scrivere un titolare di attività. I video fatti con l'AI che sembrano veri vanno pubblicati con la scritta che sono creati con l'AI. Impara dai voti: dai più spazio a ciò che ha votato 👍 e meno a ciò che ha votato 👎. Sii veloce: poche ricerche mirate, poi scrivi.`;
 
     const prompt = `Oggi è ${now.date}. Fai il report del giorno.
 
@@ -230,7 +235,8 @@ idee: ${JSON.stringify(iVotes ?? [])}
 lezioni: ${JSON.stringify(lVotes ?? [])}
 
 NUMERI DEL SUO PROFILO: ${JSON.stringify(stats ?? [])}
-TREND GIÀ DATI QUESTA SETTIMANA: ${JSON.stringify((recentTrends ?? []).map((t: any) => t.title))}
+TREND DATI NEGLI ULTIMI 7 GIORNI (quelli ancora vivi vanno tenuti e aggiornati): ${JSON.stringify((recentTrends ?? []).map((t: any) => ({ t: t.title, heat: t.heat, data: t.date })))}
+NUMERI VERI DEI SUOI POST (Metricool; invii_per_100 = invii ogni 100 visualizzazioni, salti_3s_pct = chi scorre nei primi 3 secondi): ${JSON.stringify(numeri ?? "non ancora caricati")}
 ACCOUNT GIÀ SEGUITI: ${JSON.stringify(watch ?? [])}
 
 Usa la ricerca web. Le prime ricerche servono a trovare cosa va di moda adesso tra la gente: cerca le raccolte settimanali dei trend di TikTok e Instagram Reels di questa settimana (in inglese e in italiano), i suoni e i formati in salita, i fatti italiani di cui si parla sui social. Solo dopo, una o due ricerche per le novità di settore. Poi rispondi SOLO con questo JSON valido dentro <json></json> (niente commenti, virgolette doppie dentro i testi sostituite da «»):
@@ -251,19 +257,20 @@ Usa la ricerca web. Le prime ricerche servono a trovare cosa va di moda adesso t
     let ideeErr: string | null = null;
     try {
       const secondo = await claude({
-        system: GUARD + system, searches: 0, maxTokens: 5000, deadline: o.deadline,
+        system: GUARD + system, searches: 0, maxTokens: 7000, deadline: o.deadline,
         prompt: `Oggi è ${now.date}. Questi sono i trend trovati oggi (l'indice parte da 0):
 ${JSON.stringify((Array.isArray(out.trends) ? out.trends : []).map((t: any, i: number) => ({ i, niche: t.niche, title: t.title, why: t.why, how_to_use: t.how_to_use })))}
 
 CLIENTI ATTIVI: ${JSON.stringify((clients ?? []).map((c: any) => ({ name: c.name, business: c.business, notes: c.notes })))}
 VOTI SULLE IDEE PASSATE: ${JSON.stringify(iVotes ?? [])}
+NUMERI VERI DEI SUOI POST (Metricool): ${JSON.stringify(numeri ?? "non ancora caricati")}
 
-Scrivi le idee pronte e salvale con lo strumento salva_idee: 3 per @gab.riel.it (almeno 1 carosello) e 1 per ogni cliente attivo. Ogni idea per @gab.riel.it parte da un trend «di moda adesso» nascente o in salita. Nella scaletta: slide per slide o secondo per secondo, e a chi lo manderà chi guarda.`,
+Scrivi le idee pronte e salvale con lo strumento salva_idee: 5 per @gab.riel.it (almeno 2 caroselli e 2 reel) e 1 per ogni cliente attivo. Regole per le 5 di @gab.riel.it: ognuna è un CONCEPT completo che incrocia un trend «di moda adesso» nascente o in salita con una cosa che sul suo profilo ha già funzionato (lo vedi dai numeri: guarda gli invii ogni 100 visualizzazioni). Mai il trend copiato così com'è: i suoi numeri dicono se i trend rifatti pari pari da lui funzionano o no. Almeno una parte dal trend di cultura pop più grande del momento. Nella scaletta scrivi, in quest'ordine: le slide o i secondi; «Perché può girare:» con il motivo legato ai suoi numeri; «Lo mandano a:» con il destinatario preciso; «Rischio:» con il punto debole detto con onestà. Ordina le idee dalla più forte alla più debole.`,
         tool: {
           name: "salva_idee", description: "Salva le idee pronte del giorno.",
           input_schema: {
             type: "object", required: ["ideas"],
-            properties: { ideas: { type: "array", items: {
+            properties: { ideas: { type: "array", minItems: 5, items: {
               type: "object", required: ["for_whom", "title", "hook", "format", "script"],
               properties: {
                 trend_name: { type: "string", description: "il trend di moda da cui parte" },
@@ -272,7 +279,7 @@ Scrivi le idee pronte e salvale con lo strumento salva_idee: 3 per @gab.riel.it 
                 for_whom: { type: "string" }, title: { type: "string" },
                 hook: { type: "string", description: "la frase o l'immagine del primo secondo" },
                 format: { type: "string", description: "Reel 20s | Carosello 6 slide | Storia" },
-                script: { type: "string", description: "scaletta in 4-6 righe" },
+                script: { type: "string", description: "scaletta, poi Perché può girare, Lo mandano a, Rischio" },
               },
             } } },
           },
@@ -304,7 +311,7 @@ Scrivi le idee pronte e salvale con lo strumento salva_idee: 3 per @gab.riel.it 
       const { error } = await db.from("ideas").insert({
         date: now.date, client_id: (c as any)?.id ?? null, for_whom: cut(i.for_whom ?? (c as any)?.name ?? "@gab.riel.it", 120),
         title: cut(i.title, 200), hook: cut(i.hook, 500), format: cut(i.format, 80),
-        script: cut((i.trend_name ? "Trend: " + i.trend_name + "\n" : "") + String(i.script ?? ""), 2000),
+        script: cut((i.trend_name ? "Trend: " + i.trend_name + "\n" : "") + String(i.script ?? ""), 3500),
         trend_id: Number.isInteger(i.trend_index) ? trendIds[i.trend_index] ?? null : null,
       });
       if (error) persi.push("idea: " + error.message);
@@ -375,4 +382,20 @@ export async function statoGiro(db: Db) {
   const v: any = data?.value ?? {};
   const inCorso = Boolean(v.at && Date.now() - Date.parse(v.at) < 6 * 60e3);
   return { trend: v.trend ?? null, idee: v.idee ?? null, inCorso, ultimo: v.ultimo ?? null, esito: v.esito ?? null, errore: v.esito === "errore" ? v.errore ?? null : v.persi ? `${v.persi} righe non salvate: ${v.primoErrore}` : null, chiave: Boolean(await anthropicKey()) };
+}
+
+/** I numeri veri dei post (da Metricool), caricati da Gabriel o da Claude: RADAR li legge a ogni report. */
+export async function salvaNumeri(db: Db, raw: unknown) {
+  const v: any = typeof raw === "string" ? JSON.parse(raw) : raw;
+  const post = Array.isArray(v?.post) ? v.post : null;
+  if (!post || post.length === 0 || post.length > 80) throw new Error("Servono da 1 a 80 post.");
+  const num = (x: unknown) => (typeof x === "number" && isFinite(x) ? Math.round(x * 100) / 100 : null);
+  const puliti = post.map((p: any) => ({
+    tipo: p?.tipo === "reel" ? "reel" : "carosello", data: cut(p?.data, 10), titolo: cut(p?.titolo, 120),
+    visual: num(p?.visual), persone: num(p?.persone), like: num(p?.like), commenti: num(p?.commenti), invii: num(p?.invii), salvati: num(p?.salvati),
+    follower: num(p?.follower), sec_medi: num(p?.sec_medi), tenuta_pct: num(p?.tenuta_pct), salti_3s_pct: num(p?.salti_3s_pct), repost: num(p?.repost), invii_per_100: num(p?.invii_per_100),
+  }));
+  const { error } = await db.from("settings").upsert({ key: "profilo_numeri", value: { aggiornato: new Date().toISOString().slice(0, 10), fonte: "Metricool", post: puliti } });
+  if (error) throw new Error("Non salvati: " + error.message);
+  return { ok: true, post: puliti.length };
 }
