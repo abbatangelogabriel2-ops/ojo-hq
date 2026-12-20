@@ -4,6 +4,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { service, supaUrl } from "./_ai.js";
 import { sendPush, type Msg } from "./_push.js";
+import { waitUntil } from "@vercel/functions";
 import { allarmi, report, statoGiro } from "./_radar.js";
 
 type Db = ReturnType<typeof service>;
@@ -110,6 +111,8 @@ async function radar(req: VercelRequest, res: VercelResponse, tipo: "radar" | "a
   const deadline = Date.now() + 285e3;
   const db = service();
   let force = false;
+  // Stato pubblico dell'ultimo giro: solo esito e ora, nessun dato.
+  if (req.query?.stato && !req.headers.authorization) { const s = await statoGiro(db); return res.status(200).json({ inCorso: s.inCorso, ultimo: s.ultimo, esito: s.esito, errore: s.errore }); }
   if (req.method === "POST" || req.query?.stato) {
     const auth = String(req.headers.authorization ?? "");
     const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
@@ -128,6 +131,12 @@ async function radar(req: VercelRequest, res: VercelResponse, tipo: "radar" | "a
       await db.from("settings").upsert({ key: "radar_forzati", value: { date: oggi, n: n + 1 } });
       force = true;
     }
+  }
+  // Da GitHub: risponde subito e lavora dopo (il giro dura minuti, non serve tenere aperta la chiamata).
+  if (req.method === "GET") {
+    const lavoro = (tipo === "radar" ? report(db, { force: false, deadline }) : allarmi(db, { deadline })).catch(() => null);
+    waitUntil(lavoro);
+    return res.status(202).json({ partito: true });
   }
   try {
     const r = tipo === "radar" ? await report(db, { force, deadline }) : await allarmi(db, { deadline });

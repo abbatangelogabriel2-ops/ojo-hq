@@ -14,4 +14,4 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 7
     steps:
-      - run: curl -fsS --max-time 300 "https://ojo-hq.vercel.app/api/promemoria?tipo=radar"
+      - run: curl -fsS --max-time 60 "https://ojo-hq.vercel.app/api/promemoria?tipo=radar"
