@@ -116,7 +116,7 @@ async function claude(o: { system: string; prompt: string; maxTokens: number; se
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: MODEL(), max_tokens: o.maxTokens, system: o.system, messages, tools, ...(o.tool ? { tool_choice: { type: "tool", name: o.tool.name } } : {}) }),
+      body: JSON.stringify({ model: MODEL(), max_tokens: o.maxTokens, system: o.system, messages, tools }),
       signal: AbortSignal.timeout(left - 5000),
     });
     if (!res.ok) {
@@ -256,7 +256,7 @@ CLIENTI ATTIVI: ${JSON.stringify((clients ?? []).map((c: any) => ({ name: c.name
 VOTI SULLE IDEE PASSATE: ${JSON.stringify(iVotes ?? [])}
 NUMERI VERI DEI SUOI POST (Metricool): ${JSON.stringify(numeri ?? "non ancora caricati")}
 
-Salva il report con lo strumento salva_report.
+Devi chiamare lo strumento salva_report una volta sola, con tutto il report dentro: non rispondere con testo.
 - trends: 8-10, almeno 5 con niche meme_magliette (di moda adesso, cultura pop compresa). In why inizia con la fase (nascente, in salita, al picco) e metti i numeri. In how_to_use incrocia il trend con ciò che sul suo profilo ha funzionato.
 - ideas: 5 per @gab.riel.it (almeno 2 caroselli e 2 reel) e 1 per ogni cliente attivo, ordinate dalla più forte. Ognuna è un CONCEPT completo che incrocia un trend nascente o in salita con una cosa che da lui ha già funzionato. Mai il trend copiato pari pari. Almeno una parte dal fatto di cultura pop più grande del momento. Nella scaletta, in quest'ordine: le slide o i secondi; «Perché può girare:» legato ai suoi numeri; «Lo mandano a:» destinatario preciso; «Rischio:» il punto debole detto con onestà.
 - summary: 5-8 righe, cosa succede e cosa deve fare oggi. lesson: una lezione concreta ricavata dai suoi numeri veri.`,
@@ -286,7 +286,8 @@ Salva il report con lo strumento salva_report.
       },
     });
     eur += secondo.eur;
-    const out: any = secondo.input;
+    let out: any = secondo.input;
+    if (!out) { try { out = extractJson(secondo.text); } catch { /* resta vuoto */ } }
     if (!out || !Array.isArray(out.trends)) throw new Error("il modello non ha salvato il report (" + secondo.stop + ")");
 
     // ───── salvataggio ─────
