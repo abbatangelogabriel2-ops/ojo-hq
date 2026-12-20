@@ -5,9 +5,9 @@ import {
 } from "../shared/kit";
 
 export const NICHES: Record<string, string> = {
+  meme_magliette: "Di moda adesso",
   ai_creator: "Video AI e creator",
   attivita_locali: "Attività locali",
-  meme_magliette: "Meme e magliette",
   marketing: "Marketing e strategie",
 };
 
@@ -259,6 +259,7 @@ function Giro({ primo }: { primo: boolean }) {
     <div className="mt">
       {st && !st.chiave && <p className="small" style={{ color: "var(--amber)" }}>Manca la chiave di Claude: si incolla in REGIA → Altro → Stato.</p>}
       {st?.esito === "errore" && <p className="small" style={{ color: "var(--amber)" }}>L'ultimo giro non è riuscito{st.errore ? ` (${st.errore})` : ""}. Riprova.</p>}
+      {st?.esito === "ok" && st.errore && <p className="small" style={{ color: "var(--amber)" }}>{st.errore}</p>}
       <button className={"btn sm" + (primo ? " primary" : "")} disabled={lavoro || st?.inCorso || st?.chiave === false} onClick={parti}>
         {lavoro || st?.inCorso ? "Sto facendo il report…" : primo ? "Fai il primo report adesso" : "Rifallo adesso"}
       </button>

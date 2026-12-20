@@ -209,7 +209,8 @@ export async function report(db: Db, o: { force?: boolean; deadline: number }) {
 
     // ───── il cervello ─────
     const system = `Sei RADAR, l'analista di trend personale di Gabriel: 22 anni, Tirano (Valtellina), crea video e immagini con l'AI (Higgsfield, cinema realistico), fa strategia social per attività locali e vende agenti AI. Il suo profilo è @gab.riel.it (pubblico in Valtellina, serie con il personaggio "Capo", la valigia e la creatura Loco; film dei paesi della Valtellina). Lato: magliette con frasi-meme su TikTok Shop.
-Le sue 4 nicchie: ai_creator (video AI e creator), attivita_locali (attività locali), meme_magliette (meme e magliette), marketing (marketing e strategie).
+Le sue 4 nicchie: meme_magliette = DI MODA ADESSO (formati, meme, suoni, sfide, fatti e discorsi che la gente comune sta guardando e mandando agli amici questa settimana su Instagram e TikTok, in Italia e nel mondo), ai_creator (video AI e creator), attivita_locali (attività locali), marketing (marketing e strategie).
+LA PRIMA COSA CHE CONTA: cosa va di moda ADESSO tra gli spettatori, non tra gli addetti ai lavori. Novità di strumenti AI, regole delle piattaforme e notizie di settore interessano a Gabriel ma non a chi guarda: mettile nel riassunto in una riga, non costruirci sopra le idee. Almeno metà dei trend deve essere «di moda adesso», ognuno con: come si chiama, com'è fatto (cosa si vede nei primi 2 secondi), quanto è grande (numeri: video, visualizzazioni, crescita), a che punto è (nascente, in salita, al picco, in calo: scrivilo all'inizio del campo why) e un esempio con link. Scarta i trend in calo. Ogni idea per @gab.riel.it parte da un trend nascente o in salita e dice quale; l'angolo di Gabriel è sempre lo stesso: quel trend rifatto con l'AI realistica oppure portato in Valtellina, così resta suo e non è una copia.
 Regole: scrivi in italiano semplice e diretto, frasi corte. Niente fuffa: ogni trend deve essere verificabile (dai link). Distingui ciò che sale davvero da ciò che è solo rumore. Le idee devono essere fattibili da una persona sola con l'AI e un telefono, pensate per la Valtellina quando ha senso. Ogni idea ha un gancio forte per il primo secondo. Non ripetere i trend già dati negli ultimi 7 giorni salvo grandi novità. Priorità di Gabriel fino a fine febbraio 2027: trovare clienti a canone mensile e vendere agenti AI ad attività della Valtellina (hotel, B&B, ristoranti, artigiani, produttori); magliette e altri progetti sono in pausa, quindi per quella nicchia bastano 1-2 righe. Almeno una delle idee per @gab.riel.it deve servire a far scrivere un titolare di attività. I video fatti con l'AI che sembrano veri vanno pubblicati con la scritta che sono creati con l'AI. Impara dai voti: dai più spazio a ciò che ha votato 👍 e meno a ciò che ha votato 👎. Sii veloce: poche ricerche mirate, poi scrivi.`;
 
     const prompt = `Oggi è ${now.date}. Fai il report del giorno.
@@ -229,18 +230,18 @@ NUMERI DEL SUO PROFILO: ${JSON.stringify(stats ?? [])}
 TREND GIÀ DATI QUESTA SETTIMANA: ${JSON.stringify((recentTrends ?? []).map((t: any) => t.title))}
 ACCOUNT GIÀ SEGUITI: ${JSON.stringify(watch ?? [])}
 
-Usa la ricerca web per verificare e completare (Italia e estero, Instagram, TikTok, YouTube Shorts, Reddit, novità degli strumenti AI video). Poi rispondi SOLO con questo JSON valido dentro <json></json> (niente commenti, virgolette doppie dentro i testi sostituite da «»):
+Usa la ricerca web. Le prime ricerche servono a trovare cosa va di moda adesso tra la gente: cerca le raccolte settimanali dei trend di TikTok e Instagram Reels di questa settimana (in inglese e in italiano), i suoni e i formati in salita, i fatti italiani di cui si parla sui social. Solo dopo, una o due ricerche per le novità di settore. Poi rispondi SOLO con questo JSON valido dentro <json></json> (niente commenti, virgolette doppie dentro i testi sostituite da «»):
 {
  "headline": "una frase: la cosa più importante di oggi",
  "summary": "5-8 righe: cosa sta succedendo e cosa deve fare Gabriel oggi",
- "trends": [ {"niche":"ai_creator|attivita_locali|meme_magliette|marketing","title":"...","why":"perché sale, con numeri se ci sono","how_to_use":"come lo usa Gabriel o un suo cliente","heat":0-100,"region":"IT|US|GLOBAL","links":[{"title":"...","url":"https://..."}]} ],  // 8-10 in totale, almeno 2 per nicchia (1 per meme_magliette)
- "ideas": [ {"client_name":"nome esatto del cliente oppure null se è per @gab.riel.it o per le magliette","for_whom":"nome dell'attività o del profilo","title":"...","hook":"la frase/immagine del primo secondo","format":"Reel 20s | Carosello 6 slide | Storia | Maglietta","script":"scaletta in 4-6 righe","trend_index":0} ],  // 1-2 per ogni cliente attivo, 2 per @gab.riel.it, 1 frase per magliette
+ "trends": [ {"niche":"ai_creator|attivita_locali|meme_magliette|marketing","title":"...","why":"perché sale, con numeri se ci sono","how_to_use":"come lo usa Gabriel o un suo cliente","heat":0-100,"region":"IT|US|GLOBAL","links":[{"title":"...","url":"https://..."}]} ],  // 8-10 in totale: almeno 5 con niche meme_magliette (di moda adesso), gli altri divisi tra le altre nicchie
+ "ideas": [ {"trend_name":"il trend di moda da cui parte","client_name":"nome esatto del cliente oppure null se è per @gab.riel.it o per le magliette","for_whom":"nome dell'attività o del profilo","title":"...","hook":"la frase/immagine del primo secondo","format":"Reel 20s | Carosello 6 slide | Storia","script":"scaletta in 4-6 righe: slide per slide o secondo per secondo, con a chi lo manderà chi guarda","trend_index":0} ],  // 3 per @gab.riel.it (almeno 1 carosello), 1 per ogni cliente attivo
  "lesson": {"title":"...","body":"una lezione concreta di strategia, psicologia o tecnica video, 6-10 righe","method_update":"una regola nuova da aggiungere a uno dei suoi metodi (scrivi a quale) oppure null"},
  "watch_accounts": [ {"platform":"instagram|tiktok|youtube","handle":"@...","niche":"...","why":"..."} ],  // 0-3 account nuovi da studiare, non già seguiti
  "alert": null oppure {"title":"...","body":"..."}  // solo se qualcosa sta esplodendo e va sfruttato oggi
 }`;
 
-    const { text, eur, citations } = await claude({ system: GUARD + system, prompt, searches: 5, maxTokens: 12000, deadline: o.deadline });
+    const { text, eur, citations } = await claude({ system: GUARD + system, prompt, searches: 7, maxTokens: 12000, deadline: o.deadline });
     const out = extractJson(text);
 
     // ───── salvataggio ─────
@@ -250,21 +251,25 @@ Usa la ricerca web per verificare e completare (Italia e estero, Instagram, TikT
       await db.from("trends").delete().eq("date", now.date).is("vote", null);
     }
     const trendIds: (string | null)[] = [];
+    const persi: string[] = [];
     for (const t of (Array.isArray(out.trends) ? out.trends : []).slice(0, 14)) {
-      const { data } = await db.from("trends").insert({
+      const { data, error } = await db.from("trends").insert({
         date: now.date, niche: NICCHIE.includes(t.niche) ? t.niche : "marketing",
         title: cut(t.title, 200), why: cut(t.why, 1500), how_to_use: cut(t.how_to_use, 1500),
         heat: Math.max(0, Math.min(100, Math.round(Number(t.heat) || 50))), region: ["IT", "US", "GLOBAL"].includes(t.region) ? t.region : "IT", links: safeLinks(t.links),
       }).select("id").single();
+      if (error) persi.push("trend: " + error.message);
       trendIds.push((data as any)?.id ?? null);
     }
     for (const i of (Array.isArray(out.ideas) ? out.ideas : []).slice(0, 20)) {
       const c = (clients ?? []).find((x: any) => i.client_name && x.name.toLowerCase() === String(i.client_name).toLowerCase());
-      await db.from("ideas").insert({
+      const { error } = await db.from("ideas").insert({
         date: now.date, client_id: (c as any)?.id ?? null, for_whom: cut(i.for_whom ?? (c as any)?.name ?? "@gab.riel.it", 120),
-        title: cut(i.title, 200), hook: cut(i.hook, 500), format: cut(i.format, 80), script: cut(i.script, 2000),
+        title: cut(i.title, 200), hook: cut(i.hook, 500), format: cut(i.format, 80),
+        script: cut((i.trend_name ? "Trend: " + i.trend_name + "\n" : "") + String(i.script ?? ""), 2000),
         trend_id: Number.isInteger(i.trend_index) ? trendIds[i.trend_index] ?? null : null,
       });
+      if (error) persi.push("idea: " + error.message);
     }
     if (out.lesson?.title) await db.from("lessons").insert({ date: now.date, title: cut(out.lesson.title, 200), body: cut(out.lesson.body, 3000), method_update: out.lesson.method_update ? cut(out.lesson.method_update, 1500) : null });
     for (const a of (Array.isArray(out.watch_accounts) ? out.watch_accounts : []).slice(0, 3)) {
@@ -279,7 +284,7 @@ Usa la ricerca web per verificare e completare (Italia e estero, Instagram, TikT
     });
     if (eRep) throw new Error("salvataggio: " + eRep.message);
     await scalaCrediti(db, eur);
-    await segna(db, "radar_giro", { at: null, ultimo: new Date().toISOString(), esito: "ok", costo: Number(eur.toFixed(3)) });
+    await segna(db, "radar_giro", { at: null, ultimo: new Date().toISOString(), esito: "ok", costo: Number(eur.toFixed(3)), persi: persi.length, primoErrore: cut(persi[0], 200) || null });
 
     await sendPush(db, { title: "RADAR · report pronto", body: cut(out.headline, 160), url: "./#/", tag: "radar-report" }, { app: "radar", roles: ["admin"] });
     if (out.alert?.title) await sendPush(db, { title: "🔥 " + cut(out.alert.title, 60), body: cut(out.alert.body, 160), url: "./#/allarmi", tag: "radar-alert" }, { app: "radar", roles: ["admin"] });
@@ -331,5 +336,5 @@ export async function statoGiro(db: Db) {
   const { data } = await db.from("settings").select("value").eq("key", "radar_giro").maybeSingle();
   const v: any = data?.value ?? {};
   const inCorso = Boolean(v.at && Date.now() - Date.parse(v.at) < 6 * 60e3);
-  return { inCorso, ultimo: v.ultimo ?? null, esito: v.esito ?? null, errore: v.esito === "errore" ? v.errore ?? null : null, chiave: Boolean(await anthropicKey()) };
+  return { inCorso, ultimo: v.ultimo ?? null, esito: v.esito ?? null, errore: v.esito === "errore" ? v.errore ?? null : v.persi ? `${v.persi} righe non salvate: ${v.primoErrore}` : null, chiave: Boolean(await anthropicKey()) };
 }
