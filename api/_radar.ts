@@ -88,6 +88,17 @@ async function apify(actor: string, input: unknown) {
   } catch { return null; }
 }
 
+// Notizie ed eventi della valle degli ultimi 2 giorni (Google News, senza chiavi). Se non risponde, la fonte viene saltata.
+async function notizieValle() {
+  const q = encodeURIComponent("(Tirano OR Sondrio OR Morbegno OR Bormio OR Livigno OR Valtellina OR Valposchiavo) when:2d");
+  const xml = await getText(`https://news.google.com/rss/search?q=${q}&hl=it&gl=IT&ceid=IT:it`, 9000);
+  const pulisci = (s?: string) => cut((s ?? "").replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim(), 220);
+  return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 30).map((m) => {
+    const t = (k: string) => (m[1].match(new RegExp(`<${k}[^>]*>([\\s\\S]*?)</${k}>`)) ?? [])[1];
+    return { titolo: pulisci(t("title")), testata: pulisci(t("source")), data: pulisci(t("pubDate")), url: pulisci(t("link")) };
+  }).filter((n) => n.titolo);
+}
+
 async function instagramOwn() {
   const t = process.env.IG_ACCESS_TOKEN;
   if (!t) return null;
@@ -197,6 +208,7 @@ export async function report(db: Db, o: { force?: boolean; deadline: number }) {
       try { const v = await fn(); if (v && (!Array.isArray(v) || v.length)) { raw[name] = v; sources.push(name); } } catch { /* fonte saltata */ }
     };
     await Promise.all([
+      tryGet("Notizie della valle", () => notizieValle()),
       tryGet("Google Trends Italia", () => googleTrends("IT")),
       tryGet("Google Trends USA", () => googleTrends("US")),
       tryGet("Reddit", () => reddit(cfg.subreddits ?? ["aivideo", "SocialMediaMarketing", "marketing", "smallbusiness", "memes", "PrintOnDemand", "italy"])),
@@ -214,7 +226,14 @@ export async function report(db: Db, o: { force?: boolean; deadline: number }) {
     const { data: stats } = await db.from("social_stats").select("*").gte("date", since).order("date");
 
     // ───── il cervello ─────
-    const system = `Sei RADAR, l'analista di trend personale di Gabriel: 22 anni, Tirano (Valtellina), crea video e immagini con l'AI (Higgsfield, cinema realistico), fa strategia social per attività locali e vende agenti AI. Il suo profilo è @gab.riel.it (pubblico in Valtellina, serie con il personaggio "Capo", la valigia e la creatura Loco; film dei paesi della Valtellina). Lato: magliette con frasi-meme su TikTok Shop.
+    const system = `Sei RADAR, l'analista di trend personale di Gabriel: 22 anni, Tirano (Valtellina), crea video e immagini con l'AI (Higgsfield, cinema realistico), fa strategia social per attività locali e vende agenti AI. Il suo profilo è @gab.riel.it (pubblico in Valtellina). Si muove a piedi e con i mezzi, non ha la macchina. I suoi due obiettivi: nuovi clienti e video che vengono mandati agli amici.
+IL SUO METODO, che vale più di ogni regola generale:
+- Tre tracce, ogni idea ne ha una sola e la dichiara. VALLE: identità locale più una cosa impossibile che sembra vera, si misura in invii. MONDO: spettacolo senza parlato, capibile senza audio in un secondo, 12-25 secondi, la Valtellina è sfondo e non condizione per capire, si misura in visualizzazioni da chi non segue. PROVA: prima e dopo, agente mostrato dal vero, numeri di un cliente, si misura in messaggi di titolari.
+- Lo schema che da lui ha funzionato tre volte: un posto familiare più una cosa impossibile che sembra vera. Il parlato in camera senza niente da guardare da lui prende pochi invii.
+- Si manda ciò che dice qualcosa di chi lo manda («questa è casa mia», «guarda che roba»): stupore, risata, orgoglio. Ogni idea nasce con un destinatario preciso.
+- Il gancio nomina soggetto e posta in gioco e nasconde solo l'esito. Niente tono da clickbait. Si capisce senza audio. La ricompensa grande sta nell'ultimo 20%.
+- Niente promesse di numeri: si parla di probabilità.
+PARTI DALLA VALLE: le NOTIZIE DELLA VALLE nei dati e le tue ricerche locali (eventi dei prossimi 7 giorni, meteo e neve, strade e treni, ricorrenze) contano quanto i trend. Un fatto locale va usato solo se ha una fonte di oggi o recente; se non è confermato, non usarlo. Un'idea forte incrocia un fatto vero della valle di questi giorni con un formato che sta salendo.
 Le sue 4 nicchie: meme_magliette = DI MODA ADESSO (formati, meme, suoni, sfide, fatti e discorsi che la gente comune sta guardando e mandando agli amici questa settimana su Instagram e TikTok, in Italia e nel mondo), ai_creator (video AI e creator), attivita_locali (attività locali), marketing (marketing e strategie).
 LA PRIMA COSA CHE CONTA: cosa va di moda ADESSO tra gli spettatori, non tra gli addetti ai lavori. Novità di strumenti AI, regole delle piattaforme e notizie di settore interessano a Gabriel ma non a chi guarda: mettile nel riassunto in una riga, non costruirci sopra le idee. COPERTURA OBBLIGATORIA, controlla ogni voce prima di rispondere: 1) i formati, meme, suoni e sfide più grandi della settimana su TikTok e Reels; 2) la cultura pop di cui parlano tutti: film e serie appena usciti o in uscita, musica, sport, videogiochi, personaggi (un film enorme appena uscito va SEMPRE in lista, con i meme che ha generato); 3) i fatti italiani che girano sui social; 4) le ricorrenze dei prossimi 10 giorni. Se una voce non ha niente di forte, scrivilo nel riassunto.
 COSA FUNZIONA DAVVERO SUL SUO PROFILO: lo dicono i NUMERI VERI DEI SUOI POST qui sotto, e vincono su ogni regola generale. Guarda quali hanno più invii ogni 100 visualizzazioni e più visualizzazioni, quali meno, e capisci il perché (argomento, formato, gancio). Un trend vale per lui solo se si può incrociare con ciò che sul suo profilo ha già funzionato. Dillo nel campo how_to_use: «da noi ha funzionato X, quindi…».
@@ -239,9 +258,9 @@ TREND DATI NEGLI ULTIMI 7 GIORNI (quelli ancora vivi vanno tenuti e aggiornati):
 NUMERI VERI DEI SUOI POST (Metricool; invii_per_100 = invii ogni 100 visualizzazioni, salti_3s_pct = chi scorre nei primi 3 secondi): ${JSON.stringify(numeri ?? "non ancora caricati")}
 ACCOUNT GIÀ SEGUITI: ${JSON.stringify(watch ?? [])}
 
-Usa la ricerca web. Le prime ricerche servono a trovare cosa va di moda adesso tra la gente: cerca le raccolte settimanali dei trend di TikTok e Instagram Reels di questa settimana (in inglese e in italiano), i suoni e i formati in salita, i fatti italiani di cui si parla sui social. Solo dopo, una o due ricerche per le novità di settore. Poi scrivi i tuoi APPUNTI DI RICERCA in testo semplice, senza JSON: per ogni trend trovato nome, com'è fatto, numeri, fase, regione e gli indirizzi web completi delle fonti; poi la cultura pop, i fatti italiani, le ricorrenze dei prossimi 10 giorni; in fondo cosa dicono i numeri veri del suo profilo. Massimo 900 parole, fitto di fatti.`;
+Usa la ricerca web. Le prime ricerche servono a trovare cosa va di moda adesso tra la gente: cerca le raccolte settimanali dei trend di TikTok e Instagram Reels di questa settimana (in inglese e in italiano), i suoni e i formati in salita, i fatti italiani di cui si parla sui social. Poi DUE ricerche sulla valle: una sugli eventi di oggi e dei prossimi 7 giorni tra Tirano, Sondrio, Morbegno, Bormio, Livigno e Valposchiavo, una su meteo, neve e chiusure di strade e treni. Solo dopo, al massimo una ricerca per le novità di settore. Poi scrivi i tuoi APPUNTI DI RICERCA in testo semplice, senza JSON: per ogni trend trovato nome, com'è fatto, numeri, fase, regione e gli indirizzi web completi delle fonti; poi la cultura pop, i fatti italiani, le ricorrenze dei prossimi 10 giorni; poi OGGI IN VALLE: i fatti locali confermati con giorno, ora, luogo, chi organizza e l'indirizzo della fonte; in fondo cosa dicono i numeri veri del suo profilo. Massimo 1000 parole, fitto di fatti.`;
 
-    const primo = await claude({ system: GUARD + system, prompt, searches: 7, maxTokens: 5000, deadline: o.deadline - 150e3 });
+    const primo = await claude({ system: GUARD + system, prompt, searches: 9, maxTokens: 5000, deadline: o.deadline - 150e3 });
     const citations = primo.citations;
     let eur = primo.eur;
     const ideeErr: string | null = null;
@@ -258,7 +277,8 @@ NUMERI VERI DEI SUOI POST (Metricool): ${JSON.stringify(numeri ?? "non ancora ca
 
 Devi chiamare lo strumento salva_report una volta sola, con tutto il report dentro: non rispondere con testo.
 - trends: 8-10, almeno 5 con niche meme_magliette (di moda adesso, cultura pop compresa). In why inizia con la fase (nascente, in salita, al picco) e metti i numeri. In how_to_use incrocia il trend con ciò che sul suo profilo ha funzionato.
-- summary: 5-8 righe, cosa succede e cosa deve fare oggi. lesson: una lezione concreta ricavata dai suoi numeri veri.`,
+- trends: almeno 2 con niche attivita_locali devono essere fatti veri della valle di questi giorni (evento, neve, ricorrenza), con giorno, ora e luogo in why e la fonte nei link.
+- summary: tre blocchi separati da una riga vuota, con questi titoli. «Oggi in valle:» 2-3 righe con i fatti locali più utili, ognuno con la testata tra parentesi. «Occasione:» un'attività o un evento della valle a cui oggi ha senso proporsi, con una riga sul perché. «La cosa di oggi:» una sola azione, la più utile per avere nuovi clienti e video che vengono mandati. Se in valle non c'è niente di confermato, scrivilo in una riga. lesson: una lezione concreta ricavata dai suoi numeri veri.`,
       tool: {
         name: "salva_report", description: "Salva il report del giorno di RADAR.",
         input_schema: {
@@ -294,8 +314,17 @@ VOTI SULLE IDEE PASSATE: ${JSON.stringify(iVotes ?? [])}
 NUMERI VERI DEI SUOI POST (Metricool): ${JSON.stringify(numeri ?? "non ancora caricati")}
 
 Devi chiamare lo strumento salva_idee una volta sola, con tutte le idee dentro: non rispondere con testo.
-- ideas: 5 per @gab.riel.it (almeno 2 caroselli e 2 reel) e 1 per ogni cliente attivo, ordinate dalla più forte. Ognuna è un CONCEPT completo che incrocia un trend nascente o in salita con una cosa che da lui ha già funzionato. Mai il trend copiato pari pari. Almeno una parte dal fatto di cultura pop più grande del momento. Nella scaletta, in quest'ordine: le slide o i secondi; «Perché può girare:» legato ai suoi numeri; «Lo mandano a:» destinatario preciso; «Rischio:» il punto debole detto con onestà.`,
-        tool: { name: "salva_idee", description: "Salva le idee pronte del giorno.", input_schema: { type: "object", required: ["ideas"], properties: { ideas: { type: "array", minItems: 5, items: { type: "object", required: ["for_whom", "title", "hook", "format", "script"], properties: {
+PRIMA SCRIVI, POI GIUDICHI. Due passi, nello stesso strumento.
+- candidati: 12 idee diverse per @gab.riel.it, una riga l'una (massimo 30 parole): il gancio dei primi 2 secondi e cosa si vede. Devono essere davvero diverse tra loro: almeno 4 partono da un fatto vero della valle di questi giorni, almeno 3 sono traccia Mondo, almeno 2 traccia Prova. Poi giudica ognuna da severo, come uno che scorre e non lo conosce: si capisce in un secondo senza audio? c'è qualcosa da guardare, non solo uno che parla? a chi la manderebbero, con il tipo di persona preciso? perché proprio questa settimana? regge il confronto con i suoi post che hanno avuto più invii? Verdetto, uno solo: «può andare», «va corretta», «va rifatta». Sii avaro: di solito «può andare» ne passano 3 o 4 su 12. Un'idea che andrebbe uguale in qualsiasi settimana e in qualsiasi valle è «va rifatta».
+- ideas: sviluppa solo le 5 migliori tra i candidati (prima quelle «può andare», poi le «va corretta» già corrette) e 1 per ogni cliente attivo, ordinate dalla più forte. Almeno 2 caroselli e 2 reel. Almeno una si fa in giornata con il telefono, a piedi o con i mezzi, senza crediti a pagamento: scrivi «FATTIBILE OGGI» all'inizio del titolo. Almeno una serve a far scrivere un titolare. Ognuna è un CONCEPT completo, mai il trend copiato pari pari. Nella scaletta, in quest'ordine: «Traccia:» Valle, Mondo o Prova; le slide o i secondi, con le parole esatte del gancio e cosa si vede; «Perché oggi:» il fatto o il trend di questi giorni da cui parte; «Perché può girare:» legato ai suoi numeri; «Lo mandano a:» destinatario preciso; «Serve:» cosa occorre per farla; «Rischio:» il punto debole detto con onestà.`,
+        tool: { name: "salva_idee", description: "Salva i candidati giudicati e le idee pronte del giorno.", input_schema: { type: "object", required: ["candidati", "ideas"], properties: {
+              candidati: { type: "array", minItems: 10, items: { type: "object", required: ["idea", "verdetto", "motivo"], properties: {
+                idea: { type: "string", description: "gancio e cosa si vede, massimo 30 parole" },
+                traccia: { type: "string", enum: ["Valle", "Mondo", "Prova"] },
+                verdetto: { type: "string", enum: ["può andare", "va corretta", "va rifatta"] },
+                motivo: { type: "string", description: "il punto più debole, massimo 15 parole" },
+              } } },
+              ideas: { type: "array", minItems: 5, items: { type: "object", required: ["for_whom", "title", "hook", "format", "script"], properties: {
                 trend_name: { type: "string" }, trend_index: { type: "integer", description: "indice del trend nella lista trends, da 0" },
                 client_name: { type: ["string", "null"], description: "nome esatto del cliente, oppure null se è per @gab.riel.it" },
                 for_whom: { type: "string" }, title: { type: "string" }, hook: { type: "string", description: "frase o immagine del primo secondo" },
