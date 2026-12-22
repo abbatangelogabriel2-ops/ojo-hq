@@ -236,7 +236,7 @@ export default function App() {
       </>)}
 
       <section className="lp4-dark" id="scegli">
-        <h2 className="lp4-k">Tocca quello che ti serve. Anche più di una.</h2>
+        <h2 className="lp4-k">Tocca quello che ti serve, anche più cose.</h2>
         <div className="lp-opts">
           {cfg.prodotti.map((p) => (
             <button key={p.id} type="button" className="lp-opt" aria-pressed={scelti.includes(p.id)} onClick={() => tocca(p.id)}>
