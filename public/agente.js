@@ -22,7 +22,7 @@
       frame = document.createElement("iframe");
       frame.title = "Assistente";
       frame.src = base + "/agente/?a=" + slug + "&embed=1";
-      frame.style.cssText = "position:fixed;right:16px;bottom:72px;z-index:2147483000;width:min(380px,calc(100vw - 32px));height:min(560px,calc(100vh - 100px));border:0;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.35);background:#1A1A1A";
+      frame.style.cssText = "position:fixed;right:16px;bottom:72px;z-index:2147483000;width:min(380px,calc(100vw - 32px));height:min(560px,calc(100vh - 100px));border:0;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.35);background:#16180F";
       document.body.appendChild(frame);
     }
     frame.style.display = open ? "block" : "none";
