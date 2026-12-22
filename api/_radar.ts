@@ -1,7 +1,7 @@
 // RADAR dal sito: il report del giorno e gli allarmi girano qui, con le chiavi che stanno già su Vercel
 // e la chiave di Claude incollata in REGIA. GitHub chiama solo l'indirizzo (nessuna chiave su GitHub).
 // Il nome inizia con "_": Vercel non lo espone come indirizzo e non lo conta tra le funzioni.
-import { anthropicKey, type Db, pocoPensiero } from "./_ai.js";
+import { anthropicKey, type Db, messaggio } from "./_ai.js";
 import { sendPush } from "./_push.js";
 import { jsonrepair } from "jsonrepair";
 
@@ -113,12 +113,7 @@ async function claude(o: { system: string; prompt: string; maxTokens: number; se
   for (let turn = 0; turn < 5; turn++) {
     const left = o.deadline - Date.now();
     if (left < 15000) throw new Error("tempo finito");
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ ...pocoPensiero(MODEL()), model: MODEL(), max_tokens: o.maxTokens, system: o.system, messages, tools }),
-      signal: AbortSignal.timeout(left - 5000),
-    });
+    const res = await messaggio(key, { model: MODEL(), max_tokens: o.maxTokens, system: o.system, messages, tools }, AbortSignal.timeout(left - 5000));
     if (!res.ok) {
       const j: any = await res.json().catch(() => null);
       throw new Error(`Claude ${res.status} ${cut(j?.error?.message, 160)}`);

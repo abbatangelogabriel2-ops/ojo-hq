@@ -38,16 +38,24 @@ export function pocoPensiero(model: string): Record<string, unknown> {
   return {};
 }
 
+/** Manda la domanda al modello. Se un modello non accetta l'impostazione del pensiero (errore 400) riprova una volta senza. */
+export async function messaggio(key: string, body: { model: string; [k: string]: unknown }, signal: AbortSignal): Promise<Response> {
+  const extra = pocoPensiero(body.model);
+  const manda = (x: object) => fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({ ...x, ...body }),
+    signal,
+  });
+  const res = await manda(extra);
+  return res.status === 400 && Object.keys(extra).length ? manda({}) : res;
+}
+
 /** Una chiamata al modello. Se l'API risponde male lancia un errore con il solo codice: niente dettagli verso il browser. */
 export async function ask(body: { model: string; system: string | any[]; messages: Msg[]; max_tokens: number; tools?: any[] }): Promise<Answer> {
   const key = await anthropicKey();
   if (!key) throw new Error("modello senza chiave");
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ ...pocoPensiero(body.model), ...body }),
-    signal: AbortSignal.timeout(50000),
-  });
+  const res = await messaggio(key, body, AbortSignal.timeout(50000));
   if (!res.ok) throw new Error("modello " + res.status);
   return (await res.json()) as Answer;
 }

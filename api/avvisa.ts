@@ -47,11 +47,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse, i
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST" && req.method !== "GET") { res.setHeader("Allow", "GET, POST"); return res.status(405).json({ errore: "metodo" }); }
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !supaUrl()) return res.status(503).json({ errore: "non_attiva" });
   const corso = uno(req.query?.corso);
+  // «stato» dice solo quanti video ha trovato il server: serve a controllare, anche in anteprima, che siano arrivati con la pubblicazione.
+  if (req.method === "GET" && corso === "stato") { let n = 0; try { n = readdirSync(CARTELLA()).filter((f) => f.endsWith(".mp4")).length; } catch { /* zero */ } return res.status(200).json({ video: n }); }
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !supaUrl()) return res.status(503).json({ errore: "non_attiva" });
   if (req.method === "GET" && corso) {
-    // «stato» dice solo quanti video ha trovato il server: serve a controllare che siano arrivati con la pubblicazione.
-    if (corso === "stato") { let n = 0; try { n = readdirSync(CARTELLA()).filter((f) => f.endsWith(".mp4")).length; } catch { /* zero */ } return res.status(200).json({ video: n }); }
     if (!codiceValido(uno(req.query?.t))) return res.status(401).json({ errore: "accesso" });
     return /^\d{1,2}$/.test(corso) ? video(req, res, corso) : res.status(404).json({ errore: "non_trovato" });
   }

@@ -17,7 +17,7 @@ const { default: mcp } = await import("../api/mcp.ts");
 const { ics } = await import("../api/calendario.ts");
 const { report, allarmi } = await import("../api/_radar.ts");
 const { giro } = await import("../api/promemoria.ts");
-const { pocoPensiero } = await import("../api/_ai.ts");
+const { ask, pocoPensiero } = await import("../api/_ai.ts");
 
 const G = "11111111-1111-4111-8111-111111111111", S = "22222222-2222-4222-8222-222222222222";
 const base = () => ({ settings: [{ key: "landing", value: { attiva: true, titolare: "Gabriel", email: "g@example.com" } }], profiles: [{ id: G, role: "admin" }, { id: S, role: "collab", name: "Simona" }], "auth.users": [{ id: G, email: "g@example.com" }, { id: S, email: "s@example.com" }], server_secrets: [], push_subscriptions: [], requests: [], invites: [{ email: "s@example.com" }] });
@@ -121,5 +121,12 @@ test("collegamento a Claude: chiuso senza una chiave lunga, e con quella sbaglia
 });
 test("i modelli che pensano prima di rispondere non consumano il tetto della risposta", () => {
   assert.deepEqual(pocoPensiero("claude-haiku-5-5"), { thinking: { type: "disabled" } }); assert.deepEqual(pocoPensiero("claude-sonnet-5-5"), { thinking: { type: "between_tools" } }); assert.deepEqual(pocoPensiero("claude-sonnet-5-6"), { output_config: { effort: "low" } });
+});
+test("se un modello rifiuta l'impostazione del pensiero si riprova senza, una volta sola", async () => {
+  process.env.ANTHROPIC_API_KEY = "finta"; const visti = []; let rifiuta = 1;
+  mock.method(globalThis, "fetch", async (_u, o) => { visti.push(JSON.parse(o.body)); return rifiuta-- > 0 ? new Response("{}", { status: 400 }) : new Response(JSON.stringify({ content: [{ type: "text", text: "ok" }] })); });
+  const chiedi = () => ask({ model: "claude-sonnet-5-5", system: "s", messages: [{ role: "user", content: "c" }], max_tokens: 10 });
+  assert.equal((await chiedi()).content[0].text, "ok"); assert.deepEqual(visti.map((x) => Boolean(x.thinking)), [true, false]);
+  visti.length = 0; rifiuta = 9; await assert.rejects(chiedi(), /modello 400/); assert.equal(visti.length, 2);
 });
 test("calendario: il punto e virgola nei titoli è protetto", () => { assert.match(ics([{ id: G, title: "Bar; riprese, ore 9", starts_at: "2027-01-02T09:00:00Z" }]), /SUMMARY:Bar\\; riprese\\, ore 9/); });
