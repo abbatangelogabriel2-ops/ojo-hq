@@ -117,7 +117,9 @@ let toastFn: (s: string) => void = () => {};
 export const toast = (s: string) => toastFn(s);
 export function Toaster() {
   const [msg, setMsg] = useState<string | null>(null);
-  useEffect(() => { toastFn = (s) => { setMsg(s); setTimeout(() => setMsg(null), 2200); }; }, []);
+  // Ogni conferma riparte da capo: prima il conto della precedente poteva chiudere quella nuova dopo un istante, e non la si vedeva.
+  const conto = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => { toastFn = (s) => { clearTimeout(conto.current); setMsg(s); conto.current = setTimeout(() => setMsg(null), 2600); }; return () => clearTimeout(conto.current); }, []);
   return msg ? <div className="toast" role="status">{msg}</div> : null;
 }
 
