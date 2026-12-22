@@ -49,7 +49,7 @@ body:has(.lp4)::before { display: none; }
 /* ── le risposte, di notte ── */
 .lp4-dark { position: relative; z-index: 2; margin-top: -28px; padding: 40px var(--lato) 64px; border-radius: 28px 28px 0 0; background: var(--notte); color: var(--bone); color-scheme: dark; scroll-margin-top: -8px; }
 .gl .lp4-dark { background: none; }
-.lp4-k { margin: 0 0 18px; font-family: var(--serif); font-weight: 400; font-size: 31px; line-height: 1.04; letter-spacing: -.018em; color: var(--bone); }
+.lp4-k { margin: 0 0 18px; font-family: var(--serif); font-weight: 400; font-size: 31px; line-height: 1.04; letter-spacing: -.018em; color: var(--bone); text-wrap: balance; }
 .lp-opts { border-top: 1px solid var(--rule); }
 .lp-opt { position: relative; display: grid; grid-template-columns: 1fr 38px; gap: 16px; align-items: center; width: 100%; padding: 21px 0; border: 0; border-bottom: 1px solid var(--rule); background: none; text-align: left; cursor: pointer; color: inherit; }
 .lp-opt b { display: block; font-size: 25px; font-weight: 600; line-height: 1.08; letter-spacing: -.04em; transition: color .2s ease; }

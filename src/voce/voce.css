@@ -22,7 +22,7 @@
 .voce-scrivi { display: flex; gap: 8px; }
 .voce-scrivi .input { flex: 1; min-width: 0; min-height: 54px; }
 .voce-scrivi .btn { width: 56px; padding: 0; } .voce-scrivi .btn svg { width: 24px; height: 24px; stroke-width: 2.2; }
-.voce-azioni { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-top: 10px; }
+.voce-azioni { display: grid; grid-template-columns: 1.3fr .82fr .95fr 1.3fr; gap: 7px; margin-top: 10px; }
 .voce-azioni .btn { padding: 9px 2px; font-size: 13.5px; background: none; }
 .voce-imp .row-btn { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 350px) { .voce-azioni { grid-template-columns: 1fr 1fr; } }
