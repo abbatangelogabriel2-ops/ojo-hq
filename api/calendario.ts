@@ -1,10 +1,10 @@
 // Calendario di REGIA da abbonare sul telefono (formato .ics). Si apre solo con la chiave lunga creata in REGIA.
-import type { VercelRequest, VercelResponse } from "@vercel/node";
+import type { VercelRequest, VercelResponse } from "./_vercel.js";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { type Db, service, supaUrl } from "./_ai.js";
 
 const sha = (x: string) => createHash("sha256").update(x).digest();
-const esc = (v: unknown) => String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").slice(0, 600).replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+const esc = (v: unknown) => String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").slice(0, 600).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
 /** Le righe di un calendario non superano 75 byte: quelle lunghe continuano a capo con uno spazio davanti. */
 const fold = (line: string) => {

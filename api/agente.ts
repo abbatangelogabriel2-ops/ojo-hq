@@ -1,7 +1,7 @@
 // Agente pubblico di un'attività: risponde a chi scrive usando solo le informazioni caricate da REGIA.
 // Chiuso se mancano le chiavi. Ogni agente ha un tetto di messaggi al giorno e un tetto per visitatore.
 // Non salva le conversazioni: salva solo il messaggio di chi chiede di essere ricontattato.
-import type { VercelRequest, VercelResponse } from "@vercel/node";
+import type { VercelRequest, VercelResponse } from "./_vercel.js";
 import { createHash } from "node:crypto";
 import { ask, cleanChat, type Db, type Msg, readBody, ready, romeDate, romeNow, service, textOf } from "./_ai.js";
 
@@ -127,9 +127,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse, i
   let messages: Msg[];
   try { messages = cleanChat(body.messages, CHAT_LIMITS); } catch (e: any) { return res.status(400).json({ errore: "richiesta", dettaglio: String(e?.message ?? "").slice(0, 120) }); }
   const who = visitor(req, a.id);
-  const { data: dentro, error: e1 } = await db.rpc("agent_hit", { p_agent: a.id, p_bucket: who, p_max_bucket: PER_VISITOR, p_max_tot: a.daily_limit, p_tot: true });
-  if (e1) return res.status(503).json({ errore: "non_attivo" });
-  if (!dentro) return res.status(429).json({ errore: "limite", contatto: publicInfo(a).contatto });
+  // Prima il tetto del visitatore, poi quello dell'agente: una persona sola non può consumare i messaggi di tutti.
+  for (const [bucket, max] of [[who, PER_VISITOR], ["tot", a.daily_limit]] as [string, number][]) {
+    const { data: dentro, error: e1 } = await db.rpc("agent_hit", { p_agent: a.id, p_bucket: bucket, p_max_bucket: max, p_max_tot: 2000000000, p_tot: false });
+    if (e1) return res.status(503).json({ errore: "non_attivo" });
+    if (!dentro) return res.status(429).json({ errore: "limite", contatto: publicInfo(a).contatto });
+  }
   try {
     return res.status(200).json(await reply(db, a, messages, who));
   } catch {

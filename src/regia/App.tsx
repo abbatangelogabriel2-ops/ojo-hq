@@ -594,7 +594,7 @@ function Invoices() {
   const label: Record<string, string> = { bozza: "Bozza", al_commercialista: "Al commercialista", emessa: "Emessa", pagata: "Pagata" };
   const exportCsv = () => {
     const lines = [["Numero", "Data", "Cliente", "Descrizione", "Importo", "Stato", "Scadenza", "Note"].join(";")];
-    for (const i of rows as Row[]) lines.push([i.number, i.date, clientName(clients, i.client_id), i.description, String(i.amount).replace(".", ","), label[i.status], i.due, i.notes].map((x) => `"${String(x ?? "").replace(/"/g, '""')}"`).join(";"));
+    for (const i of rows as Row[]) lines.push([i.number, i.date, clientName(clients, i.client_id), i.description, String(i.amount).replace(".", ","), label[i.status], i.due, i.notes].map((x) => `"${String(x ?? "").replace(/^(?=[=+\-@\t\r])/, "'").replace(/"/g, '""')}"`).join(";"));
     const blob = new Blob(["﻿" + lines.join("\n")], { type: "text/csv" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `fatture-${thisMonth()}.csv`; a.click();
   };
@@ -643,12 +643,22 @@ function Inviti() {
     const r = await fetch("/api/invita", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + (data.session?.access_token ?? "") }, body: JSON.stringify({ email: e, nome: n, soloNome: true }) }).catch(() => null);
     toast(r?.ok ? "Nome salvato: " + n : r?.status === 404 ? "Prima crea il suo account" : "Non riesco a salvare il nome");
   };
-  const del = async (e: string) => { const { error } = await supabase!.from("invites").delete().eq("email", e); if (error) return toast("Non riesco a togliere l'invito"); load(); };
+  // Lo fa il server: oltre all'invito toglie l'accesso vero e proprio, anche a chi ha già l'account.
+  const del = async (e: string) => {
+    if (!window.confirm(`Tolgo l'accesso a ${e}? Da subito non vede più niente.`)) return;
+    try {
+      const { data } = await supabase!.auth.getSession();
+      const r = await fetch("/api/invita", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + (data.session?.access_token ?? "") }, body: JSON.stringify({ email: e, togli: true }) });
+      const j = await r.json().catch(() => ({}));
+      toast(r.ok ? "Accesso tolto" : j.errore === "admin" ? "Questo è il tuo account: non lo tolgo" : "Non riesco a togliere l'accesso: riprova");
+      load();
+    } catch { toast("Non riesco a togliere l'accesso: controlla la connessione"); }
+  };
   return (
     <div className="card mt">
       <div className="t-label">Collaboratori</div>
       <p className="small mute" style={{ marginTop: 6 }}>Chi inviti vede agenda, richieste, corsi e clienti. Soldi, lavori e agenti restano solo tuoi. Non parte nessuna email: l'account si crea qui e la password gliela dai tu.</p>
-      {list.map((e) => <div key={e} className="flex" style={{ marginTop: 8, alignItems: "center", gap: 8 }}><span className="grow small">{e}</span><button className="btn sm" onClick={() => rinomina(e)}>Nome</button><button className="btn sm" onClick={() => add(e)}>Crea account</button><button className="btn sm" onClick={() => del(e)}>Togli</button></div>)}
+      {list.map((e) => <div key={e} className="flex wrap" style={{ marginTop: 12, gap: 8 }}><span className="small" style={{ flexBasis: "100%", overflowWrap: "anywhere" }}>{e}</span><button className="btn sm" onClick={() => rinomina(e)}>Nome</button><button className="btn sm" onClick={() => add(e)}>Crea account</button><button className="btn sm" onClick={() => del(e)}>Togli</button></div>)}
       <div className="mt"><input className="input" maxLength={40} placeholder="Nome (per il saluto)" value={nome} onChange={(e) => setNome(e.target.value)} /></div>
       <div className="flex" style={{ marginTop: 8 }}><input className="input grow" type="email" placeholder="email@esempio.it" value={mail} onChange={(e) => setMail(e.target.value)} /><button className="btn sm" onClick={() => add()}>Invita</button></div>
       {pw && (
@@ -696,11 +706,11 @@ function Settings({ admin }: { admin: boolean }) {
         <Sheet title="Password" onClose={() => setPwOpen(false)}>
           <form onSubmit={async (e) => {
             e.preventDefault();
-            if (pw.length < 8) { toast("Almeno 8 caratteri"); return; }
+            if (pw.length < 12) { toast("Almeno 12 caratteri: va bene anche una frase"); return; }
             const { error } = await supabase!.auth.updateUser({ password: pw });
             if (error) toast("Errore: " + error.message); else { toast("Password salvata"); setPw(""); setPwOpen(false); }
           }}>
-            <input className="input" type="password" autoComplete="new-password" placeholder="Nuova password (almeno 8 caratteri)" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus />
+            <input className="input" type="password" autoComplete="new-password" placeholder="Nuova password (almeno 12 caratteri)" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus />
             <button className="btn primary block mt">Salva password</button>
           </form>
         </Sheet>

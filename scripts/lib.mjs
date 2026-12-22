@@ -69,7 +69,8 @@ export async function claude({ system, prompt, maxTokens = 8000, searches = 0, m
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: model || process.env.RADAR_MODEL || "claude-sonnet-5-5", max_tokens: maxTokens, system, messages, tools }),
+      // Sonnet 5.5 «pensa» prima di rispondere e consuma lo stesso tetto della risposta: qui al minimo, altrimenti i testi corti arrivano vuoti.
+      body: JSON.stringify({ ...(/sonnet-5-5/.test(model || process.env.RADAR_MODEL || "claude-sonnet-5-5") ? { thinking: { type: "between_tools" } } : {}), model: model || process.env.RADAR_MODEL || "claude-sonnet-5-5", max_tokens: maxTokens, system, messages, tools }),
     });
     if (!res.ok) throw new Error(`Claude API ${res.status}: ${await res.text()}`);
     const j = await res.json();

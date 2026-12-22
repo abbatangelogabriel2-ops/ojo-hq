@@ -105,7 +105,9 @@ Database: le tabelle degli agenti sono in `supabase/agenti-2026-12-13.sql` (già
 
 - **Accenderla**: REGIA → Altro → Richieste dalla pagina → Pagina pubblica. Servono il tuo nome con partita IVA e un'email (compaiono nella spiegazione sull'uso dei dati); senza, resta spenta e mostra solo il rimando a Instagram. Lì cambi anche le voci («Nome | descrizione», una per riga).
 - **Le richieste** arrivano in REGIA → Richieste e in cima alla pagina Oggi. Un appuntamento esiste solo quando tocchi **Conferma la chiamata**: va in agenda, la persona finisce tra i clienti e si apre WhatsApp (o la mail) con la conferma già scritta, da mandare dal tuo numero.
-- **Avvisi**: se su Vercel ci sono anche `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT` la notifica parte subito; altrimenti arriva con il promemoria orario di GitHub.
+- **Avvisi**: se su Vercel ci sono anche `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT` la notifica parte subito; altrimenti arriva con il promemoria orario di GitHub. Dopo 40 richieste in un giorno i telefoni non suonano più: le altre sono in REGIA.
+- **Se l'invio non riesce** (server fermo, troppe richieste, linea che cade) la pagina propone di mandare la stessa richiesta su Instagram, con il testo già pronto.
+- **Dopo dodici mesi** le richieste si cancellano da sole. Chi hai aggiunto ai clienti resta.
 - **Calendario del telefono**: nella stessa scheda, «Crea il collegamento» e poi «Abbonati da questo telefono». Chi ha quel link vede l'agenda: se lo perdi, «Rigenera».
 - **Chiavi**: basta `SUPABASE_SERVICE_ROLE_KEY` su Vercel (qui la chiave di Claude non serve). Tabelle: `supabase/richieste-2026-12-13.sql`.
 - Il testo sull'uso dei dati è una base: fallo leggere a chi ti segue per la parte legale.
@@ -118,3 +120,9 @@ In REGIA, Altro → «Stato del sistema: cosa è acceso» (`src/regia/stato.tsx`
 
 ## Grafica
 Lo stile è in `src/shared/ui.css`. **App (REGIA, RADAR, chat):** grafite oliva in quattro piani distinti da luminosità e fili sottili, venom pieno solo come luce (pulsante principale, spie), menta per parole e numeri, forme a quadrato arrotondato; Inter per testi e numeri, Instrument Serif per i titoli, JetBrains Mono maiuscolo per le etichette; la luce sotto il dito sulle schede è in `src/shared/fx.ts`. **Pagina pubblica:** l'idea è una carta della valle. Carta chiara e inchiostro, dietro le curve di livello che si muovono piano e si alzano sotto il dito (`src/landing/valle.ts`; se il telefono non le regge la pagina resta uguale senza curve, con «riduci movimento» stanno ferme). Il venom è l'evidenziatore: la passata sotto «ti serve?», la riga scelta, il pulsante. Serif per la voce, grottesco pesante per il fatto. Sezioni: testa chiara, risposte su scuro con i due nastri (cosa faccio, dove), modulo su carta con righe da riempire, piede con il nome grande. Lo studio da cui viene: i siti premiati su Awwwards nel 2025–26 (su tutti il sito dell'anno 2025), di cui è stata presa la meccanica, non la grafica.
+
+## Togliere l'accesso a un collaboratore
+REGIA → Altro → Impostazioni → Collaboratori → **Togli**. Da quel momento non vede più niente, anche se ha l'app aperta, e non riceve più notifiche né WhatsApp. Se lo inviti di nuovo riparte con una password nuova.
+
+## Prima di pubblicare una modifica
+`npm run build` e `npm run prove`: devono finire senza errori. Vercel pubblica da solo quello che arriva sul ramo `main`; gli altri rami creano un'anteprima.

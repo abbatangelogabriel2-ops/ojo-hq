@@ -1,6 +1,6 @@
 # Sicurezza di REGIA e RADAR
 
-Controllo fatto il 13 dicembre 2026. Qui c'è cosa protegge cosa, cosa è stato corretto e i passi che può fare solo il proprietario.
+Primo controllo il 13 dicembre 2026, secondo il 22 dicembre 2026 (in fondo). Qui c'è cosa protegge cosa, cosa è stato corretto e i passi che può fare solo il proprietario.
 
 ## Cosa protegge i dati
 
@@ -30,6 +30,8 @@ Controllo fatto il 13 dicembre 2026. Qui c'è cosa protegge cosa, cosa è stato 
 
 In più, quando colleghi Claude: su Vercel la variabile `MCP_KEY` deve avere almeno 24 caratteri a caso.
 
+4. **Accesso in due passaggi** su Google, GitHub, Vercel, Supabase, Anthropic e Instagram. Chi entra in uno di questi account salta tutte le protezioni del sito: è il punto più debole che resta.
+
 ## Limiti da conoscere
 
 - Il blocco con Face ID è una serratura sullo schermo del telefono, non la vera protezione: quella è l'accesso con l'account.
@@ -53,7 +55,33 @@ Le prove automatiche coprono: regole del database prima e dopo la correzione (19
 ## Pagina per i clienti (aggiunta il 13 dicembre)
 - **Spenta finché non la accendi** con nome ed email; chiusa se mancano le chiavi.
 - **Il server ricontrolla tutto.** Tiene solo i campi previsti, scarta il resto e salva sempre come «nuova»: dal browser non si può segnare una richiesta come confermata né collegarla a un cliente.
-- **Tetti.** 5 richieste al giorno per visitatore, 300 in tutto. Due trappole fermano i programmi automatici senza dirglielo.
+- **Tetti.** 8 richieste al giorno per visitatore, 300 in tutto; dopo 40 al giorno i telefoni smettono di suonare e le altre si leggono in REGIA. Il tetto di chi scrive si conta per primo: una persona sola non può chiudere il modulo agli altri. Due trappole fermano i programmi automatici senza dirglielo.
+- **Dodici mesi.** Le richieste più vecchie si cancellano da sole ogni mattina, come promette la pagina. I clienti già in REGIA restano.
 - **Un appuntamento nasce solo dalla tua conferma** in REGIA.
 - **Calendario.** Si apre solo con una chiave di 64 caratteri creata da te; rigenerandola, la vecchia smette di valere.
 - **Prove.** Database 16, funzioni 20, browser 37.
+
+## Secondo controllo (22 dicembre)
+
+Fatto sul sito acceso, solo guardando, e sul codice con prove in un ambiente finto. Non sono state fatte prove d'assalto sul sito vero: Vercel non le permette.
+
+**Trovato chiuso:** le 29 tabelle del database rifiutano chi non è entrato, le registrazioni sono spente, le funzioni del server chiedono l'accesso, nessuna chiave nel codice, nessun file nascosto raggiungibile.
+
+**Corretto:**
+
+1. Una persona sola poteva mandare 300 volte il modulo e chiuderlo a tutti per il resto della giornata. Lo stesso per gli agenti dei clienti e per l'assistente dei collaboratori.
+2. L'indirizzo che fa partire RADAR è pubblico: finché il report del giorno mancava, chiunque poteva farlo ripartire a pagamento quante volte voleva. Ora parte una volta sola anche con molte chiamate insieme, e senza l'accesso di Gabriel si prova al massimo tre volte al giorno.
+3. I video dei corsi interni si aprivano senza accesso. Ora stanno in `corsi/`, li dà il server con un codice che scade dopo 6 ore.
+4. «Togli» su un collaboratore cancellava solo l'invito: lui continuava a vedere i dati. Ora perde l'accesso subito.
+5. Un testo scritto dal pubblico poteva diventare una formula nel file dei movimenti aperto con Excel. Ora resta testo.
+6. Le pagine private possono parlare solo con il nostro database, non con qualunque progetto Supabase; le pagine pubbliche solo con il sito stesso.
+7. Le password nuove hanno almeno 12 caratteri.
+8. Tolte le librerie con difetti noti (erano solo strumenti di costruzione): `npm audit` segna zero.
+
+**Prove che restano nel progetto:** `npm run prove` (17, sul server). Da rifare dopo ogni modifica alle funzioni in `api/`.
+
+**Limiti che restano:**
+
+- Nessun sito è inattaccabile. Un attacco da centinaia di indirizzi diversi può ancora riempire il tetto di 300 richieste al giorno: la pagina allora propone di mandare la richiesta su Instagram.
+- I riassunti su WhatsApp passano da CallMeBot, un servizio esterno: nome, contatto e messaggio di chi scrive passano anche da lì. È scritto nell'informativa della pagina.
+- Se cambia il progetto Supabase va cambiato anche l'indirizzo in `vercel.json`, altrimenti REGIA non si collega.

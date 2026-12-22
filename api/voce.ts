@@ -4,7 +4,7 @@
 // - GET  ?sveglia=<token>                                → l'ora della sveglia di domani ("07:30" o vuoto), per i Comandi dell'iPhone.
 // - GET  ?mattina=<token>                                → il buongiorno di oggi in testo, da far leggere ai Comandi.
 // Su REGIA non ragiona per conto suo: legge e riferisce. Le decisioni di lavoro restano a Gabriel e alla squadra.
-import type { VercelRequest, VercelResponse } from "@vercel/node";
+import type { VercelRequest, VercelResponse } from "./_vercel.js";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { anthropicKey, ask, cleanChat, type Db, type Msg, readBody, romeDate, romeNow, service, supaUrl, textOf } from "./_ai.js";
 import { cleanArgs, TOOLS } from "./mcp.js";
@@ -143,7 +143,7 @@ async function conversa(db: Db, c: Cfg, messages: Msg[]) {
   const system = [{ type: "text", text: sistema(c, await note(db)), cache_control: { type: "ephemeral" } }];
   const convo: Msg[] = [...messages];
   for (let step = 0; step < MAX_STEPS; step++) {
-    const r = await ask({ model: MODELLO(c), system, messages: convo, max_tokens: 700, tools });
+    const r = await ask({ model: MODELLO(c), system, messages: convo, max_tokens: 1500, tools });
     const uses = (r.content ?? []).filter((b) => b?.type === "tool_use");
     if (!uses.length) return textOf(r) || "Mi si è inceppata la lingua. Ripeti?";
     const results = [];
@@ -176,7 +176,7 @@ async function buongiorno(db: Db, c: Cfg) {
   if (await anthropicKey()) {
     try {
       const r = await ask({
-        model: MODELLO(c), max_tokens: 600,
+        model: MODELLO(c), max_tokens: 900,
         system: [{ type: "text", text: sistema(c, await note(db)), cache_control: { type: "ephemeral" } }],
         messages: [{ role: "user", content: `È appena suonata la sveglia. Dammi il buongiorno e dimmi cosa devo fare oggi, ogni singola cosa in ordine di orario, con quanto tempo ho tra una cosa e l'altra se serve. Poi in una frase cosa c'è di lavoro (richieste nuove, chi risentire) e in una frase un'anticipazione di domani. Al massimo un minuto e mezzo di parlato, e fammi svegliare col sorriso. Dati:\n<dati>${JSON.stringify(dati)}</dati>` }],
       });

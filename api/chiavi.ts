@@ -1,7 +1,7 @@
 // La chiave di Claude incollata da Gabriel in REGIA. Solo l'admin. La chiave non torna mai indietro:
 // GET dice solo se c'è e quando è stata messa; POST la prova su Anthropic e poi la salva; DELETE la toglie.
 // Con ?tipo=whatsapp: ognuno (admin o collaboratore) collega il proprio WhatsApp via CallMeBot.
-import type { VercelRequest, VercelResponse } from "@vercel/node";
+import type { VercelRequest, VercelResponse } from "./_vercel.js";
 import { forgetAnthropicKey, readBody, service, supaUrl } from "./_ai.js";
 import { callmebot } from "./_whatsapp.js";
 

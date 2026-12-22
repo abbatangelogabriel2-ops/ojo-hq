@@ -1,6 +1,6 @@
 // Assistente per chi lavora con Gabriel: risponde sulle regole di lavoro, su REGIA e sui contenuti del corso.
 // Lo usano solo admin e collaboratori. Non legge l'archivio: conosce solo il metodo scritto in _sapere.ts.
-import type { VercelRequest, VercelResponse } from "@vercel/node";
+import type { VercelRequest, VercelResponse } from "./_vercel.js";
 import { ask, cleanChat, readBody, ready, service, textOf, type Msg } from "./_ai.js";
 import { SAPERE } from "./_sapere.js";
 import { notifyAdmins } from "./_push.js";
@@ -41,9 +41,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse, i
   try { messages = cleanChat(body?.messaggi, { maxTurns: 21, maxChars: 1500, maxTotal: 16000 }); }
   catch { return res.status(400).json({ errore: "Messaggio non valido o troppo lungo." }); }
 
-  const [a, t] = await Promise.all([db.rpc("rate_hit", { p_key: "ass:" + u.user.id, p_max: PER_PERSONA }), db.rpc("rate_hit", { p_key: "ass:tot", p_max: AL_GIORNO })]);
-  if (a.error || t.error) return res.status(503).json({ errore: "archivio" });
-  if (a.data !== true || t.data !== true) return res.status(429).json({ errore: "Per oggi hai fatto tante domande: riprova domani, o chiedi a Gabriel." });
+  for (const [chiave, max] of [["ass:" + u.user.id, PER_PERSONA], ["ass:tot", AL_GIORNO]] as [string, number][]) {
+    const { data: dentro, error: e } = await db.rpc("rate_hit", { p_key: chiave, p_max: max });
+    if (e) return res.status(503).json({ errore: "archivio" });
+    if (dentro !== true) return res.status(429).json({ errore: "Per oggi hai fatto tante domande: riprova domani, o chiedi a Gabriel." });
+  }
 
   const nome = String(p?.name ?? "").trim().split(/\s+/)[0].replace(/[^\p{L}' -]/gu, "").slice(0, 30);
   try {

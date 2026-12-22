@@ -1,6 +1,6 @@
 // La squadra di REGIA: agenti interni che leggono e aggiornano i dati dell'app quando Gabriel fa una domanda.
 // Solo per l'admin, con il suo accesso all'app. Usano gli stessi strumenti (e gli stessi controlli) del collegamento a Claude.
-import type { VercelRequest, VercelResponse } from "@vercel/node";
+import type { VercelRequest, VercelResponse } from "./_vercel.js";
 import { ask, cleanChat, type Db, type Msg, readBody, ready, romeDate, romeNow, service, textOf } from "./_ai.js";
 import { cleanArgs, TOOLS } from "./mcp.js";
 
@@ -38,7 +38,7 @@ Regole: rispondi in italiano, corto, prima la risposta. Prima di parlare di nume
   const convo: Msg[] = [...messages];
   const fatto: string[] = [];
   for (let step = 0; step < MAX_STEPS; step++) {
-    const r = await ask({ model: MODEL(), system, messages: convo, max_tokens: 1200, tools: tools.map(({ name, description, inputSchema }) => ({ name, description, input_schema: inputSchema })) });
+    const r = await ask({ model: MODEL(), system, messages: convo, max_tokens: 2500, tools: tools.map(({ name, description, inputSchema }) => ({ name, description, input_schema: inputSchema })) });
     const uses = (r.content ?? []).filter((b) => b?.type === "tool_use");
     if (!uses.length) return { risposta: textOf(r) || "Non ho una risposta.", fatto };
     const results = [];

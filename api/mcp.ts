@@ -1,6 +1,6 @@
 // Collegamento a Claude (connettore MCP). Indirizzo: https://<tuo-sito>/api/mcp?key=<MCP_KEY>
 import { createClient } from "@supabase/supabase-js";
-import type { VercelRequest, VercelResponse } from "@vercel/node";
+import type { VercelRequest, VercelResponse } from "./_vercel.js";
 import { createHash, timingSafeEqual } from "node:crypto";
 
 const db = () => createClient((process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL)!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });

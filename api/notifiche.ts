@@ -1,7 +1,7 @@
 // Notifiche.
 // GET  → la chiave pubblica per iscrivere il telefono o il computer (è pubblica per natura).
 // POST → con l'accesso di REGIA: manda una notifica di prova a chi la chiede, su tutti i suoi dispositivi.
-import type { VercelRequest, VercelResponse } from "@vercel/node";
+import type { VercelRequest, VercelResponse } from "./_vercel.js";
 import { service, supaUrl } from "./_ai.js";
 import { sendPush, vapidKeys } from "./_push.js";
 

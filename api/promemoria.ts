@@ -1,7 +1,7 @@
 // Promemoria di REGIA. Lo chiama ogni ora GitHub Actions (senza chiavi: basta l'indirizzo).
 // Ogni avviso parte una volta sola, anche se l'indirizzo viene chiamato più volte:
 // appuntamenti segnati come avvisati, richieste segnate, riepiloghi del mattino una volta al giorno.
-import type { VercelRequest, VercelResponse } from "@vercel/node";
+import type { VercelRequest, VercelResponse } from "./_vercel.js";
 import { service, supaUrl } from "./_ai.js";
 import { sendPush, type Msg } from "./_push.js";
 import { waitUntil } from "@vercel/functions";
@@ -19,6 +19,13 @@ const eur = (n: number) => new Intl.NumberFormat("it-IT", { style: "currency", c
 const time = (iso: string) => new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
 const ADMIN = { roles: ["admin"] }, TUTTI = { roles: ["admin", "collab"] };
 
+/** Quello che la pagina promette a chi scrive: le richieste si cancellano dopo dodici mesi. In più i contatori vecchi, che non servono più. */
+async function pulizia(db: Db) {
+  const fa = (giorni: number) => new Date(Date.now() - giorni * 864e5).toISOString();
+  await db.from("requests").delete().lt("created_at", fa(365));
+  await db.from("rate_limits").delete().lt("day", fa(14).slice(0, 10));
+}
+
 export async function giro(db: Db, now = rome()) {
   const out = { appuntamenti: 0, richieste: 0, mattino: false };
   const send = (m: Msg, o: { roles: string[] }) => sendPush(db, m, o);
@@ -27,6 +34,9 @@ export async function giro(db: Db, now = rome()) {
   const { data: lock } = await db.from("settings").select("value").eq("key", "promemoria").maybeSingle();
   const stato: any = lock?.value ?? {};
   if (stato.at && Date.now() - Date.parse(stato.at) < 60e3) return { ...out, saltato: true };
+  // Chiamate nello stesso istante: passa solo la prima, il conto lo tiene il database.
+  const { data: primo } = await db.rpc("rate_hit", { p_key: `giro:promemoria:${Math.floor(Date.now() / 60e3)}`, p_max: 1 });
+  if (primo === false) return { ...out, saltato: true };
   await db.from("settings").upsert({ key: "promemoria", value: { ...stato, at: new Date().toISOString() } });
 
   // 1) appuntamenti nei prossimi 100 minuti: a Gabriel e a chi collabora
@@ -53,6 +63,7 @@ export async function giro(db: Db, now = rome()) {
   if (now.hour >= 8 && stato.mattino !== now.date) {
     await db.from("settings").upsert({ key: "promemoria", value: { ...stato, at: new Date().toISOString(), mattino: now.date } });
     out.mattino = true;
+    await pulizia(db);
     const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
     const { data: due } = await db.from("tasks").select("title,due").neq("status", "consegnato").lte("due", tomorrow);
     if (due?.length) {
@@ -78,9 +89,9 @@ export async function giro(db: Db, now = rome()) {
   }
 
   // 4) richieste dalla pagina non ancora segnalate
-  const { data: nuove, error } = await db.from("requests").select("id,name").eq("notified", false).eq("status", "nuova").limit(10);
+  const { data: nuove, error } = await db.from("requests").select("id,name").eq("notified", false).eq("status", "nuova").limit(300);
   if (!error && nuove?.length) {
-    const sent = await send({ title: nuove.length === 1 ? "Nuova richiesta dalla pagina" : `${nuove.length} richieste nuove dalla pagina`, body: nuove.map((x: any) => String(x.name).slice(0, 40)).join(", ").slice(0, 120), url: "./#/richieste", tag: "richiesta" }, TUTTI);
+    const sent = await send({ title: nuove.length === 1 ? "Nuova richiesta dalla pagina" : `${nuove.length} richieste nuove dalla pagina`, body: nuove.slice(0, 4).map((x: any) => String(x.name).slice(0, 40)).join(", ").slice(0, 120), url: "./#/richieste", tag: "richiesta" }, TUTTI);
     if (sent) await db.from("requests").update({ notified: true }).in("id", nuove.map((x: any) => x.id));
     out.richieste = nuove.length;
   }
@@ -104,15 +115,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 }
 
 // RADAR. GET (lo chiama GitHub, senza chiavi): fa il giro solo se è l'ora giusta e non è già fatto.
-// POST con l'accesso di Gabriel: «Fallo adesso» dall'app RADAR (al massimo 3 volte al giorno).
+// POST con l'accesso di Gabriel: «Fallo adesso» dall'app RADAR (al massimo 6 volte al giorno).
 // ?stato=1 con l'accesso di Gabriel: com'è andato l'ultimo giro.
 const FORZATI_AL_GIORNO = 6;
 async function radar(req: VercelRequest, res: VercelResponse, tipo: "radar" | "allarmi") {
   const deadline = Date.now() + 285e3;
   const db = service();
   let force = false;
-  // Stato pubblico dell'ultimo giro: solo esito e ora, nessun dato.
-  if (req.query?.stato && !req.headers.authorization) { const s = await statoGiro(db); return res.status(200).json({ inCorso: s.inCorso, ultimo: s.ultimo, esito: s.esito, errore: s.errore, trend: s.trend, idee: s.idee, stop: (s as any).stop }); }
+  // Senza accesso si vede solo se l'ultimo giro è andato bene e quando. Il motivo di un errore lo legge solo Gabriel nell'app.
+  if (req.query?.stato && !req.headers.authorization) { const s = await statoGiro(db); return res.status(200).json({ inCorso: s.inCorso, ultimo: s.ultimo, esito: s.esito }); }
   if (req.method === "POST" || req.query?.stato) {
     const auth = String(req.headers.authorization ?? "");
     const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";

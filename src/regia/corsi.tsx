@@ -1,9 +1,9 @@
 // Corsi e aggiornamenti: video e lezioni scelti da Gabriel per chi lavora con lui. Chi collabora li guarda; li aggiunge e li toglie solo l'admin.
-import { useState } from "react";
-import { db, type Row } from "../shared/db";
+import { useEffect, useState } from "react";
+import { db, supabase, type Row } from "../shared/db";
 import { Field, go, Sheet, toast, useList } from "../shared/kit";
 
-// I nostri 11 video: stanno nel sito stesso, quindi ci sono sempre, anche senza righe nell'archivio.
+// I nostri 11 video: stanno nel sito stesso, quindi ci sono sempre, anche senza righe nell'archivio. Li dà il server solo a chi è entrato (api/avvisa.ts).
 const NOSTRI_T: [string, string, string][] = [
   ["Come lavoriamo", "Il percorso dalla richiesta al lavoro, in quattro passi.", "Inizia da qui"],
   ["A che cosa servi tu", "I tuoi tre compiti: leggere le richieste, fare il riassunto, tenere d'occhio l'agenda.", "Inizia da qui"],
@@ -31,6 +31,26 @@ const nostro = (u: unknown) => { try { const x = new URL(String(u ?? "")); retur
 const copertina = (u: unknown) => (ytId(u) ? `https://i.ytimg.com/vi/${ytId(u)}/mqdefault.jpg` : nostro(u) ? nostro(u).replace(/\.mp4$/, ".jpg") : "");
 const oggi = () => new Date().toLocaleDateString("en-CA");
 const sicuro = (u: unknown) => (/^https:\/\/[^\s<>"']+$/i.test(String(u ?? "")) ? String(u) : "");
+
+/** Il codice per guardare i nostri video: lo dà il server a chi è entrato, vale qualche ora e si chiede una volta sola. */
+let codice: { t: string; fino: number } | null = null;
+async function chiediCodice() {
+  if (codice && codice.fino > Date.now()) return codice.t;
+  const { data } = await supabase!.auth.getSession();
+  const r = await fetch("/api/avvisa?permesso=1", { headers: { authorization: "Bearer " + (data.session?.access_token ?? "") } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || typeof j.t !== "string") throw new Error("accesso");
+  codice = { t: j.t, fino: Date.now() + (Number(j.ore) || 1) * 3600e3 - 600e3 };
+  return codice.t;
+}
+function NostroVideo({ via, poster, finito }: { via: string; poster: string; finito: () => void }) {
+  const [t, setT] = useState("");
+  const [no, setNo] = useState(false);
+  const carica = () => { setNo(false); setT(""); if (!supabase) return setNo(true); chiediCodice().then(setT).catch(() => setNo(true)); };
+  useEffect(carica, []); // eslint-disable-line
+  if (no) return <div className="card"><div className="small">Il video non si apre. Controlla la connessione e riprova.</div><button className="btn sm mt" onClick={carica}>Riprova</button></div>;
+  return <video src={t ? `${via}?t=${encodeURIComponent(t)}` : undefined} poster={poster} controls playsInline preload="metadata" style={{ width: "62%", margin: "0 auto 6px", display: "block", aspectRatio: "9 / 16", borderRadius: 16, background: "#000" }} onError={() => { if (t) { codice = null; setNo(true); } }} onEnded={finito} />;
+}
 
 export function Corsi({ admin }: { admin: boolean }) {
   const { rows, err, reload } = useList("courses", { order: "position", asc: true, limit: 200 }) as any;
@@ -79,7 +99,7 @@ export function Corsi({ admin }: { admin: boolean }) {
       {open && (
         <Sheet title={open.title} onClose={() => setOpen(null)}>
           <p className="small mute" style={{ marginTop: -8 }}>{TIPI[open.kind] ?? "Video"}{open.minutes ? `, ${open.minutes} ${open.minutes === 1 ? "minuto" : "minuti"}` : ""}{open.lang === "en" ? ". In inglese: su YouTube puoi accendere i sottotitoli tradotti in italiano." : "."}</p>
-          {nostro(open.url) && <video src={nostro(open.url)} poster={copertina(open.url)} controls playsInline preload="metadata" style={{ width: "62%", margin: "0 auto 6px", display: "block", aspectRatio: "9 / 16", borderRadius: 16, background: "#000" }} onEnded={() => !visti.includes(open.id!) && segna(open.id!)} />}
+          {nostro(open.url) && <NostroVideo via={nostro(open.url)} poster={copertina(open.url)} finito={() => !visti.includes(open.id!) && segna(open.id!)} />}
           {ytId(open.url) && <a href={sicuro(open.url)} target="_blank" rel="noopener noreferrer" style={{ display: "block", position: "relative" }}><img src={`https://i.ytimg.com/vi/${ytId(open.url)}/hqdefault.jpg`} alt="" style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 14, display: "block" }} /><span aria-hidden="true" style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", fontSize: 44, color: "#fff", textShadow: "0 2px 12px rgba(0,0,0,.6)" }}>▶</span></a>}
           {open.body && <div className="card"><div className="prose small" style={{ whiteSpace: "pre-wrap" }}>{open.body}</div></div>}
           {sicuro(open.url) && !nostro(open.url) && <a className="btn primary block mt" href={sicuro(open.url)} target="_blank" rel="noopener noreferrer">{ytId(open.url) ? "Guarda su YouTube" : "Apri"}</a>}

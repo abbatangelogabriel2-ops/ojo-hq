@@ -1,6 +1,7 @@
 // Invita un collaboratore: salva l'invito e crea subito il suo account con una password provvisoria.
+// Con «togli» gli toglie l'accesso davvero: il database smette di rispondergli subito, anche se ha ancora l'app aperta.
 // Lo può fare solo l'admin. Non parte nessuna email: la password la consegna l'admin di persona.
-import type { VercelRequest, VercelResponse } from "@vercel/node";
+import type { VercelRequest, VercelResponse } from "./_vercel.js";
 import { randomBytes } from "node:crypto";
 import { readBody, service, supaUrl } from "./_ai.js";
 
@@ -39,6 +40,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse, i
     return res.status(200).json({ ok: true });
   }
 
+  // Togliere l'accesso: via l'invito, il ruolo torna «in attesa» (non vede più niente), via notifiche e WhatsApp.
+  if (body?.togli === true) {
+    const user = await trova();
+    if (user) {
+      const { data: prof } = await db.from("profiles").select("role").eq("id", user.id).maybeSingle();
+      if (prof?.role === "admin") return res.status(400).json({ errore: "admin" });
+      const giu = await db.from("profiles").update({ role: "in_attesa" }).eq("id", user.id);
+      if (giu.error) return res.status(503).json({ errore: "archivio" });
+      await db.from("push_subscriptions").delete().eq("user_id", user.id);
+      await db.from("server_secrets").delete().eq("key", "callmebot:" + user.id);
+    }
+    const via = await db.from("invites").delete().eq("email", email);
+    if (via.error) return res.status(503).json({ errore: "archivio" });
+    return res.status(200).json({ ok: true, tolto: Boolean(user) });
+  }
+
   const inv = await db.from("invites").upsert({ email });
   if (inv.error) return res.status(503).json({ errore: "archivio" });
   const password = randomBytes(9).toString("base64url");
@@ -53,9 +70,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse, i
     if (prof?.role === "admin") return res.status(400).json({ errore: "admin" });
     const upd = await db.auth.admin.updateUserById(user.id, { password, email_confirm: true });
     if (upd.error) return res.status(503).json({ errore: "account" });
-    if (prof) await db.from("profiles").update({ role: "collab" }).eq("id", user.id).eq("role", "in_attesa");
-    if (prof && nome) await db.from("profiles").update({ name: nome }).eq("id", user.id);
-    else await db.from("profiles").insert({ id: user.id, name: nome || email.split("@")[0].slice(0, 80), role: "collab" });
+    if (!prof) await db.from("profiles").insert({ id: user.id, name: nome || email.split("@")[0].slice(0, 80), role: "collab" });
+    else {
+      await db.from("profiles").update({ role: "collab" }).eq("id", user.id).eq("role", "in_attesa");
+      if (nome) await db.from("profiles").update({ name: nome }).eq("id", user.id);
+    }
     return res.status(200).json({ ok: true, password, nuova: true });
   }
   return res.status(200).json({ ok: true, password });

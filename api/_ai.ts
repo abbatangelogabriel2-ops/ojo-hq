@@ -29,6 +29,15 @@ export const romeNow = (d = new Date()) =>
 export interface Msg { role: "user" | "assistant"; content: any }
 export interface Answer { content: any[]; stop_reason?: string }
 
+/** I modelli nuovi «pensano» prima di rispondere, e quel pensiero consuma lo stesso tetto di parole della risposta: con i tetti corti
+ *  che usiamo qui la risposta arrivava tagliata o vuota. Lo teniamo al minimo che ogni modello accetta. */
+export function pocoPensiero(model: string): Record<string, unknown> {
+  if (/haiku-5-5/.test(model)) return { thinking: { type: "disabled" } };
+  if (/sonnet-5-5/.test(model)) return { thinking: { type: "between_tools" } };
+  if (/(sonnet|opus|fable)-5-/.test(model)) return { output_config: { effort: "low" } };
+  return {};
+}
+
 /** Una chiamata al modello. Se l'API risponde male lancia un errore con il solo codice: niente dettagli verso il browser. */
 export async function ask(body: { model: string; system: string | any[]; messages: Msg[]; max_tokens: number; tools?: any[] }): Promise<Answer> {
   const key = await anthropicKey();
@@ -36,7 +45,7 @@ export async function ask(body: { model: string; system: string | any[]; message
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ ...pocoPensiero(body.model), ...body }),
     signal: AbortSignal.timeout(50000),
   });
   if (!res.ok) throw new Error("modello " + res.status);

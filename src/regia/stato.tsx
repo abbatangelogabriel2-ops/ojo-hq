@@ -16,7 +16,7 @@ export function Stato() {
   useEffect(() => {
     let vivo = true;
     (async () => {
-      const [archivio, richieste, agenti, pagina, squadra] = await Promise.all([tabella("clients"), tabella("requests"), tabella("agent_reports"), chiedi("/api/richiesta"), chiedi("/api/squadra")]);
+      const [archivio, richieste, agenti, pagina, squadra] = await Promise.all([tabella("clients"), tabella("requests"), tabella("agent_reports"), chiedi("/api/richiesta?adesso=" + Date.now()), chiedi("/api/squadra")]);
       if (!vivo) return;
       const server = pagina.status === 200 && typeof pagina.j?.attiva === "boolean";
       const push = typeof Notification !== "undefined" && Notification.permission === "granted";
@@ -26,10 +26,10 @@ export function Stato() {
         DEMO ? { nome: "Tabelle nuove", ok: null, testo: "Nell'anteprima non servono." }
           : { nome: "Tabelle nuove (richieste, agenti)", ok: richieste === true && agenti === true, testo: richieste && agenti ? "Ci sono." : "Mancano: va incollato in Supabase il file «incolla-in-supabase».", dove: richieste && agenti ? undefined : "computer" },
         { nome: "Server del sito", ok: server, testo: server ? "Risponde: la pagina può ricevere richieste." : "Chiuso: manca la chiave del server su Vercel. Intanto la pagina funziona via Instagram.", dove: server ? undefined : "computer" },
-        { nome: "Pagina per i clienti", ok: pagina.j?.attiva === true, testo: pagina.j?.attiva === true ? "Accesa: le richieste arrivano qui in REGIA." : server ? "Spenta: si accende da Richieste, pulsante Pagina. Intanto funziona via Instagram." : "Si accende dopo il server. Intanto funziona via Instagram.", dove: pagina.j?.attiva === true ? undefined : "telefono", vai: "/richieste" },
+        { nome: "Pagina per i clienti", ok: pagina.j?.attiva === true, testo: pagina.j?.attiva === true ? "Accesa: le richieste arrivano qui in REGIA." : server ? "Spenta: si accende da Richieste, pulsante «Pagina pubblica». Intanto funziona via Instagram." : "Si accende dopo il server. Intanto funziona via Instagram.", dove: pagina.j?.attiva === true ? undefined : "telefono", vai: "/richieste" },
         { nome: "Squadra di agenti", ok: squadra.j?.attiva === true, testo: squadra.j?.attiva === true ? "Accesa: puoi farle domande." : "Spenta: manca la chiave di Claude. Si incolla qui sotto.", dove: squadra.j?.attiva === true ? undefined : "telefono", vai: "/squadra" },
         { nome: "Notifiche su questo telefono", ok: push, testo: push ? "Attive." : "Non attive su questo dispositivo: si accendono da Impostazioni.", dove: push ? undefined : "telefono", vai: "/altro/impostazioni" },
-        { nome: "Calendario", ok: cal, testo: cal ? "Collegamento creato." : "Da creare: Richieste, pulsante Pagina, in fondo.", dove: cal ? undefined : "telefono", vai: "/richieste" },
+        { nome: "Calendario", ok: cal, testo: cal ? "Collegamento creato." : "Da creare: Richieste, pulsante «Pagina pubblica», in fondo.", dove: cal ? undefined : "telefono", vai: "/richieste" },
       ]);
     })();
     return () => { vivo = false; };

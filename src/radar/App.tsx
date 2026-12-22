@@ -14,8 +14,10 @@ export const NICHES: Record<string, string> = {
 export default function App() {
   const session = useSession();
   const [role, setRole] = useState<string | null>(DEMO ? "admin" : null);
-  useEffect(() => { if (session === "in") currentRole().then(setRole); }, [session]);
-  if (session === "loading" || (session === "in" && !role)) return <div className="login mute">…</div>;
+  const [fermo, setFermo] = useState(false);
+  useEffect(() => { if (session === "in") currentRole().then((r) => setRole(r ?? "in_attesa")).catch(() => setFermo(true)); }, [session]);
+  if (session === "in" && !role && fermo) return <div className="login"><p>Non riesco a leggere il tuo account.</p><p className="small mute">Controlla la connessione e riprova.</p><button className="btn mt" onClick={() => location.reload()}>Riprova</button></div>;
+  if (session === "loading" || (session === "in" && !role)) return <div className="login mute">Si sta aprendo…</div>;
   if (session === "out") return <Login app="RADAR" />;
   if (role !== "admin") return <div className="login"><p className="mute">RADAR è solo per Gabriel.</p><button className="btn mt" onClick={() => supabase?.auth.signOut()}>Esci</button></div>;
   return <FaceIdGate><Shell /></FaceIdGate>;

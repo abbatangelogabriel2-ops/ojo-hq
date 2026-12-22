@@ -17,9 +17,10 @@ const STATO: Record<string, [string, string]> = { nuova: ["Nuova", "v"], propost
 const p2 = (n: number) => String(n).padStart(2, "0");
 const giorno = (ymd: string) => new Date(ymd + "T12:00:00").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
 const quando = (iso: string) => new Date(iso).toLocaleString("it-IT", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const isMail = (c: unknown) => String(c ?? "").includes("@");
-/** Link per scrivere alla persona con il testo già pronto: WhatsApp se ha lasciato un numero, email altrimenti. */
-const isIg = (c: string) => String(c ?? "").startsWith("@");
+// «@nome» è Instagram, «nome@posta.it» è un'email: contano le lettere prima della chiocciola.
+const isIg = (c: unknown) => String(c ?? "").startsWith("@");
+const isMail = (c: unknown) => /^[^@\s]+@[^@\s]+$/.test(String(c ?? ""));
+/** Link per scrivere alla persona con il testo già pronto: WhatsApp se ha lasciato un numero, email o Instagram altrimenti. */
 const via = (c: string) => (isMail(c) ? "per email" : isIg(c) ? "su Instagram" : "su WhatsApp");
 function scrivi(contact: string, text: string) {
   if (isIg(contact)) return "https://ig.me/m/" + encodeURIComponent(contact.slice(1));
@@ -89,7 +90,7 @@ function Dettaglio({ r, nome, admin, onClose }: { r: Row; nome: (id: string) => 
   const fail = (e: any) => toast("Errore: " + (e?.message ?? e));
   const cliente = async () => {
     if (r.client_id) return r.client_id as string;
-    const c = await db.insert("clients", { name: r.name, business: r.business || null, stage: "contattato", phone: isMail(r.contact) || isIg(r.contact) ? null : r.contact, email: isMail(r.contact) ? r.contact : null,
+    const c = await db.insert("clients", { name: r.name, business: r.business || null, stage: "contattato", phone: isMail(r.contact) || isIg(r.contact) ? null : r.contact, email: isMail(r.contact) ? r.contact : null, instagram: isIg(r.contact) ? r.contact : null,
       next_step: "Rispondere alla richiesta arrivata dalla pagina", notes: [(r.products ?? []).map(nome).join(", "), r.message].filter(Boolean).join("\n").slice(0, 1500) || null });
     await db.update("requests", r.id!, { client_id: c.id });
     r.client_id = c.id;

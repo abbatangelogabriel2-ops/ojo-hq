@@ -46,7 +46,7 @@ export default function App() {
     : { alignSelf: m.da === "cliente" ? "flex-end" : "flex-start", maxWidth: "84%", background: m.da === "cliente" ? "var(--venom)" : "var(--card)", color: m.da === "cliente" ? "#101010" : "var(--bone)", border: m.da === "cliente" ? "none" : "1px solid var(--line)", borderRadius: 16, padding: "10px 14px", lineHeight: 1.4, whiteSpace: "pre-wrap", overflowWrap: "anywhere" };
   return (
     <div style={{ maxWidth: 520, margin: "0 auto", minHeight: "100dvh", display: "flex", flexDirection: "column", padding: "16px 14px calc(14px + env(safe-area-inset-bottom))" }}>
-      <div className="brand">Agente<i>.</i></div>
+      <div className="top" style={{ marginBottom: 6 }}><div className="brand">Agente<i>.</i></div><a className="btn sm" href="../">‹ Torna al sito</a></div>
       <p className="small mute" style={{ margin: "4px 0 10px" }}>Dimostrazione con risposte di esempio, per far vedere come lavora. L'agente vero è un'intelligenza artificiale, lo dice a chi gli scrive e usa le informazioni della tua attività.</p>
       <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8, paddingBottom: 8 }} aria-live="polite">
         {msg.map((m, i) => <div key={i} style={bolla(m)}>{m.testo}</div>)}
@@ -60,7 +60,7 @@ export default function App() {
         <input className="input" style={{ flex: 1 }} placeholder="Scrivi come farebbe un cliente" maxLength={300} value={testo} onChange={(e) => setTesto(e.target.value)} aria-label="Messaggio" />
         <button className="btn primary" type="submit">Invia</button>
       </form>
-      <p className="small mute" style={{ textAlign: "center", marginTop: 12 }}>Ne vuoi uno per la tua attività? Scrivi a @gab.riel.it su Instagram.</p>
+      <a className="btn block" style={{ marginTop: 14 }} href="../?scelta=agente#modulo">Ne voglio uno per la mia attività</a>
     </div>
   );
 }

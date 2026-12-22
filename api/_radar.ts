@@ -1,7 +1,7 @@
 // RADAR dal sito: il report del giorno e gli allarmi girano qui, con le chiavi che stanno già su Vercel
 // e la chiave di Claude incollata in REGIA. GitHub chiama solo l'indirizzo (nessuna chiave su GitHub).
 // Il nome inizia con "_": Vercel non lo espone come indirizzo e non lo conta tra le funzioni.
-import { anthropicKey, type Db } from "./_ai.js";
+import { anthropicKey, type Db, pocoPensiero } from "./_ai.js";
 import { sendPush } from "./_push.js";
 import { jsonrepair } from "jsonrepair";
 
@@ -116,7 +116,7 @@ async function claude(o: { system: string; prompt: string; maxTokens: number; se
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: MODEL(), max_tokens: o.maxTokens, system: o.system, messages, tools }),
+      body: JSON.stringify({ ...pocoPensiero(MODEL()), model: MODEL(), max_tokens: o.maxTokens, system: o.system, messages, tools }),
       signal: AbortSignal.timeout(left - 5000),
     });
     if (!res.ok) {
@@ -156,6 +156,9 @@ async function prendi(db: Db, key: string, minuti: number) {
   const { data } = await db.from("settings").select("value").eq("key", key).maybeSingle();
   const v: any = data?.value ?? {};
   if (v.at && Date.now() - Date.parse(v.at) < minuti * 60e3) return null;
+  // Se arrivano più chiamate nello stesso istante passa solo la prima: il conto lo tiene il database, non può sbagliarsi.
+  const { data: primo, error } = await db.rpc("rate_hit", { p_key: `giro:${key}:${Math.floor(Date.now() / 60e3)}`, p_max: 1 });
+  if (error || primo !== true) return null;
   const nuovo = { ...v, at: new Date().toISOString() };
   await db.from("settings").upsert({ key, value: nuovo });
   return nuovo;
@@ -163,6 +166,7 @@ async function prendi(db: Db, key: string, minuti: number) {
 const segna = (db: Db, key: string, value: any) => db.from("settings").upsert({ key, value });
 
 // ════════════════ il report del giorno ════════════════
+const GIRI_AUTOMATICI = 3;
 export async function report(db: Db, o: { force?: boolean; deadline: number }) {
   const now = rome();
   if (!(await anthropicKey())) return { fatto: false, motivo: "manca la chiave di Claude" };
@@ -172,6 +176,11 @@ export async function report(db: Db, o: { force?: boolean; deadline: number }) {
   // Un solo giro alla volta (un report dura 2-4 minuti).
   const lock = await prendi(db, "radar_giro", 6);
   if (!lock) return { fatto: false, motivo: "già in corso" };
+  // L'indirizzo che fa partire il giro è pubblico e ogni giro costa: senza il tuo accesso si prova al massimo tre volte al giorno.
+  if (!o.force) {
+    const { data: ancora } = await db.rpc("rate_hit", { p_key: "radar:auto", p_max: GIRI_AUTOMATICI });
+    if (ancora !== true) { await segna(db, "radar_giro", { ...lock, at: null }); return { fatto: false, motivo: "già provato tre volte oggi" }; }
+  }
 
   try {
     // ───── contesto ─────
@@ -247,7 +256,7 @@ Usa la ricerca web. Le prime ricerche servono a trovare cosa va di moda adesso t
     const ideeErr: string | null = null;
     // Seconda chiamata, senza ricerca: mette in ordine gli appunti dentro uno strumento, così il formato è sempre valido.
     const secondo = await claude({
-      system: GUARD + system, searches: 0, maxTokens: 8000, deadline: o.deadline - 70e3,
+      system: GUARD + system, searches: 0, maxTokens: 12000, deadline: o.deadline - 70e3,
       prompt: `Oggi è ${now.date}. Questi sono gli appunti della ricerca di oggi:
 ${primo.text.slice(0, 14000)}
 
@@ -257,7 +266,7 @@ VOTI SULLE IDEE PASSATE: ${JSON.stringify(iVotes ?? [])}
 NUMERI VERI DEI SUOI POST (Metricool): ${JSON.stringify(numeri ?? "non ancora caricati")}
 
 Devi chiamare lo strumento salva_report una volta sola, con tutto il report dentro: non rispondere con testo.
-- trends: 8-10, almeno 5 con niche meme_magliette (di moda adesso, cultura pop compresa). In why inizia con la fase (nascente, in salita, al picco) e metti i numeri. In how_to_use incrocia il trend con ciò che sul suo profilo ha funzionato.
+- trends: 8-10, almeno 5 con niche meme_magliette (di moda adesso, cultura pop compresa). In why inizia con la fase (nascente, in salita, al picco) e metti i numeri. In how_to_use incrocia il trend con ciò che sul suo profilo ha funzionato. why e how_to_use: massimo 60 parole ciascuno, al massimo 2 link per trend.
 - summary: 5-8 righe, cosa succede e cosa deve fare oggi. lesson: una lezione concreta ricavata dai suoi numeri veri.`,
       tool: {
         name: "salva_report", description: "Salva il report del giorno di RADAR.",
@@ -285,7 +294,7 @@ Devi chiamare lo strumento salva_report una volta sola, con tutto il report dent
     let stop3 = "";
     try {
       const terzo = await claude({
-        system: GUARD + system, searches: 0, maxTokens: 9000, deadline: o.deadline,
+        system: GUARD + system, searches: 0, maxTokens: 12000, deadline: o.deadline,
         prompt: `Oggi è ${now.date}. I trend di oggi (l'indice parte da 0):
 ${JSON.stringify(out.trends.map((t: any, i: number) => ({ i, niche: t.niche, title: t.title, why: t.why, how_to_use: t.how_to_use })))}
 
@@ -359,6 +368,9 @@ Devi chiamare lo strumento salva_idee una volta sola, con tutte le idee dentro: 
   } catch (e: any) {
     // Lascia scritto che cosa è andato storto e libera il lucchetto: il giro dopo riprova.
     await segna(db, "radar_giro", { at: null, ultimo: new Date().toISOString(), esito: "errore", errore: cut(e?.message, 200) });
+    // Al terzo tentativo andato male della giornata lo dice al telefono, invece di restare in silenzio.
+    const { data: pochi } = await db.rpc("rate_hit", { p_key: "radar:falliti", p_max: GIRI_AUTOMATICI - 1 });
+    if (pochi === false) await sendPush(db, { title: "RADAR: oggi il report non è riuscito", body: "Ho provato tre volte. Aprilo e tocca «Rifallo adesso».", url: "./#/", tag: "radar-errore" }, { app: "radar", roles: ["admin"] }).catch(() => 0);
     throw e;
   }
 }
