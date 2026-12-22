@@ -1,7 +1,7 @@
 // Agenti: la squadra interna (rapporti del mattino e domande) e gli agenti dei clienti (pagina pubblica).
 import { useEffect, useRef, useState } from "react";
 import { db, DEMO, refresh, supabase, type Row } from "../shared/db";
-import { Field, go, mailHref, num, Seg, Sheet, telHref, toast, useList } from "../shared/kit";
+import { Field, Gruppo, go, mailHref, num, Seg, Sheet, telHref, toast, useList } from "../shared/kit";
 
 // ───────── La squadra ─────────
 const ORDINE = ["regista", "venditore", "contabile", "analista", "custode"] as const;
@@ -204,7 +204,7 @@ function AgenteForm({ a, onClose }: { a: Row; onClose: () => void }) {
     <Sheet title={a.id ? "Agente" : "Nuovo agente"} onClose={onClose}>
       <Field label="Nome dell'attività"><input className="input" maxLength={80} value={r.name ?? ""} onChange={(e) => setR({ ...r, name: e.target.value })} /></Field>
       <Field label="Nome nel link"><input className="input" maxLength={40} value={slug} onChange={(e) => { setAuto(false); setR({ ...r, slug: e.target.value.toLowerCase() }); }} /></Field>
-      <Field label="Stato"><Seg<"off" | "on"> value={r.active ? "on" : "off"} options={[["off", "Spento"], ["on", "Acceso"]]} onChange={(v) => setR({ ...r, active: v === "on" })} /></Field>
+      <Gruppo label="Stato"><Seg<"off" | "on"> value={r.active ? "on" : "off"} options={[["off", "Spento"], ["on", "Acceso"]]} onChange={(v) => setR({ ...r, active: v === "on" })} /></Gruppo>
       {a.id && (
         <div className="card" style={{ marginTop: 8 }}>
           <div className="small mute" style={{ wordBreak: "break-all" }}>{linkOf(a.slug)}</div>

@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { currentRole, db, DEMO, forgetProfile, myName, rememberedProfile, supabase, type Row } from "../shared/db";
 import {
   DemoBanner, enablePush, refreshPush, testPush, eur, faceId, FaceIdGate, fmtDay, fmtTime, go, icons, Login, monthEnd, Sheet, shiftMonth, Tabs, thisMonth, toast, Toaster,
-  today, useList, useRoute, useSession, ymd, handle, mailHref, telHref, waHref,
+  today, useList, useRoute, useSession, ymd, handle, mailHref, telHref, waHref, Voce,
 } from "../shared/kit";
+import { Cresta, Sigla } from "../shared/grafici";
 import { daysSince, Messaggi, Piano, Rotta, RottaCard, toCall } from "./rotta";
 import { VideoNumeri } from "./video";
 import { AgentiClienti, BriefCard, Squadra } from "./agenti";
@@ -83,10 +84,12 @@ function Shell({ admin }: { admin: boolean }) {
   const close = () => setO(null);
   const [quick, setQuick] = useState(false);
 
-  const p = route.parts;
+  // Chi collabora parte dall'agenda: gli altri indirizzi non sono suoi, e la pagina non deve mai restare vuota.
+  const vietata = !admin && !["agenda", "clienti", "altro", "richieste", "corsi", "assistente"].includes(route.parts[0] ?? "");
+  useEffect(() => { if (vietata) go("/agenda"); }, [vietata]);
+  const p = vietata ? ["agenda"] : route.parts;
   const section = "/" + (p[0] ?? "");
   let screen;
-  if (!admin && !["/agenda", "/clienti", "/altro", "/richieste", "/corsi", "/assistente"].includes(section)) { go("/agenda"); return null; }
   switch (p[0]) {
     case undefined: screen = <Home />; break;
     case "soldi": screen = <Money />; break;
@@ -121,8 +124,8 @@ function Shell({ admin }: { admin: boolean }) {
       ]
     : [
         { to: "/agenda", label: "Agenda", icon: icons.cal },
-        { to: "/richieste", label: "Richieste", icon: icons.tasks },
-        { to: "/corsi", label: "Corsi", icon: icons.book },
+        { to: "/richieste", label: "Richieste", icon: icons.inbox },
+        { to: "/corsi", label: "Corsi", icon: icons.play },
         { to: "/clienti", label: "Clienti", icon: icons.people },
         { to: "/altro", label: "Altro", icon: icons.more },
       ];
@@ -132,26 +135,22 @@ function Shell({ admin }: { admin: boolean }) {
         <DemoBanner />
         {screen}
       </main>
-      <button className="fab" aria-label="Aggiungi" onClick={() => setQuick(true)}>+</button>
-      {section !== "/assistente" && <Bolla admin={admin} />}
-      <Tabs items={tabs} active={section} />
+      <Tabs items={tabs} active={section} prima={!admin && section !== "/assistente" ? <Bolla admin={admin} /> : undefined}
+        dopo={<button className="fab" aria-label="Aggiungi" onClick={() => setQuick(true)}>{icons.piu}</button>} />
       {quick && (
         <Sheet title="Aggiungi" onClose={() => setQuick(false)}>
-          <div className="rows">
-            {(admin
-              ? [["tx", "Entrata", "entrata"], ["tx", "Spesa", "spesa"], ["event", "Appuntamento"], ["task", "Lavoro"], ["client", "Cliente"]]
-              : [["event", "Appuntamento"], ["client", "Cliente"]]
-            ).map(([k, l, x]) => (
-              <button key={l} className="row" onClick={() => { setQuick(false); open(k, undefined, x); }}>
-                <span className="grow title">{l}</span><span className="mute">›</span>
-              </button>
-            ))}
+          <div className="tessere">
+            {([["tx", "Entrata", icons.entrata, "entrata"], ["tx", "Spesa", icons.spesa, "spesa"], ["event", "Appuntamento", icons.cal], ["task", "Lavoro", icons.tasks], ["client", "Cliente", icons.people]] as [string, string, React.ReactNode, string?][])
+              .filter(([k]) => admin || k === "event" || k === "client").map(([k, l, ic, x], i, v) => (
+                <button key={l} type="button" className={v.length % 2 && i === v.length - 1 ? "larga" : undefined} onClick={() => { setQuick(false); open(k, undefined, x); }}>{ic}{l}</button>
+              ))}
+            {admin && <button type="button" className="larga" onClick={() => { setQuick(false); go("/assistente"); }}>{icons.chat}Chiedi all'assistente</button>}
           </div>
         </Sheet>
       )}
       {o?.kind === "tx" && <TxForm initial={o.row} kind={o.extra} onClose={close} />}
       {o?.kind === "rec" && <RecurringForm initial={o.row} onClose={close} />}
-      {o?.kind === "event" && <EventForm initial={o.row} clientId={o.extra} onClose={close} />}
+      {o?.kind === "event" && <EventForm initial={o.row} clientId={typeof o.extra === "string" ? o.extra : undefined} giorno={o.extra?.giorno} onClose={close} />}
       {o?.kind === "task" && <TaskForm initial={o.row} clientId={o.extra} onClose={close} />}
       {o?.kind === "client" && <ClientForm initial={o.row} onClose={close} />}
       {o?.kind === "goal" && <GoalForm initial={o.row} onClose={close} />}
@@ -182,10 +181,10 @@ function EventRow({ e, clients }: { e: Row; clients: Row[] }) {
   const c = clientName(clients, e.client_id);
   return (
     <button className="row" onClick={() => open("event", e)}>
-      <div style={{ width: 52 }}><b>{fmtTime(e.starts_at)}</b></div>
+      <span className="ora">{fmtTime(e.starts_at)}</span>
       <div className="grow">
         <div className="title">{e.title}</div>
-        <div className="sub">{[evLabel[e.kind], c, e.place].filter(Boolean).join(" · ")}</div>
+        <div className="sub">{[evLabel[e.kind], c, e.place].filter(Boolean).join(", ")}</div>
       </div>
     </button>
   );
@@ -197,7 +196,7 @@ function TaskRow({ t, clients }: { t: Row; clients: Row[] }) {
       <span className={"dot" + (t.status === "in_corso" ? " on" : "")} />
       <div className="grow">
         <div className="title">{t.title}</div>
-        <div className="sub">{[kindLabel[t.kind], clientName(clients, t.client_id), t.source === "radar" ? "da RADAR" : null].filter(Boolean).join(" · ")}</div>
+        <div className="sub">{[kindLabel[t.kind], clientName(clients, t.client_id), t.source === "radar" ? "da RADAR" : null].filter(Boolean).join(", ")}</div>
       </div>
       {t.due && <span className={"pill" + (late ? " r" : "")}>{fmtDay(t.due)}</span>}
     </button>
@@ -221,25 +220,29 @@ function Home() {
   const call = toCall(clients as Row[]);
   return (
     <>
-      <div className="top">
-        <div className="brand">REGIA<i>.</i></div>
-        <span className="mute small">{new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}</span>
+      <div className="testata">
+        <div className="top"><div className="brand">REGIA<i>.</i></div><button className="tondo" aria-label="Chiedi all'assistente" onClick={() => go("/assistente")}>{icons.chat}</button></div>
+        <div><h1>{h < 12 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera"}, Gabriel.</h1><p>{new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}</p></div>
       </div>
-      <p className="mute" style={{ marginTop: -6 }}>{h < 12 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera"}, Gabriel.</p>
+      <div className="griglia">
+      <div>
       <BriefCard />
       <RichiesteCard />
-      <button className="card hl" style={{ width: "100%", textAlign: "left", cursor: "pointer" }} onClick={() => go("/soldi")}>
+      <button className="card hl mt" style={{ cursor: "pointer" }} onClick={() => go("/soldi")}>
         <div className="t-label">Netto di {new Date().toLocaleDateString("it-IT", { month: "long" })}</div>
-        <div className="t-hero" style={{ margin: "8px 0", color: m.net >= 0 ? "var(--venom-soft)" : "var(--red)" }}>{eur(m.net)}</div>
-        <div className="small mute">Entrate {eur(m.inc)} · Spese {eur(m.out)}</div>
+        <div className="t-hero" style={{ margin: "8px 0 8px", color: m.net >= 0 ? "var(--venom-soft)" : "var(--red)" }}>{eur(m.net)}</div>
+        <div className="small mute">Entrate {eur(m.inc)}, spese {eur(m.out)}</div>
+        <Cresta mov={m.rows as any} mese={thisMonth()} />
       </button>
       <RottaCard />
       {low.length > 0 && (
-        <div className="card mt" style={{ borderColor: "var(--amber)" }} onClick={() => go("/altro/crediti")}>
+        <button className="card mt" style={{ boxShadow: "inset 0 0 0 1.5px rgba(255, 200, 87, .5)" }} onClick={() => go("/altro/crediti")}>
           <span className="pill a">Crediti bassi</span>
-          <div className="mt">{low.map((c: Row) => `${c.tool}: ${c.balance}`).join(" · ")}</div>
-        </div>
+          <div className="mt">{low.map((c: Row) => `${c.tool}: ${c.balance}`).join(", ")}</div>
+        </button>
       )}
+      </div>
+      <div>
       <div className="t-h2">Prossimi appuntamenti</div>
       <div className="rows">
         {events.length ? events.map((e: Row) => <EventRow key={e.id} e={e} clients={clients} />) : <div className="empty">Niente oggi e domani.</div>}
@@ -250,8 +253,8 @@ function Home() {
           <div className="rows">
             {call.slice(0, 5).map((c: Row) => (
               <button className="row" key={c.id} onClick={() => go("/clienti/" + c.id)}>
-                <span className="dot" style={{ background: "var(--amber)" }} />
-                <div className="grow"><div className="title">{c.name}</div><div className="sub">{[c.business, c.next_step].filter(Boolean).join(" · ")}</div></div>
+                <Sigla nome={c.name} fase={c.stage} />
+                <div className="grow"><div className="title">{c.name}</div><div className="sub">{[c.business, c.next_step].filter(Boolean).join(", ")}</div></div>
                 <span className="pill a">{daysSince(c.updated_at ?? c.created_at)} giorni</span>
               </button>
             ))}
@@ -267,8 +270,8 @@ function Home() {
           <div className="t-h2">Idea di RADAR per oggi</div>
           <a className="card" style={{ display: "block", textDecoration: "none" }} href="../radar/#/idee">
             <span className="pill v">{ideas[0].for_whom ?? "Per te"}</span>
-            <div className="mt" style={{ fontWeight: 600 }}>{ideas[0].title}</div>
-            {ideas[0].hook && <div className="small mute mt">«{ideas[0].hook}»</div>}
+            <div className="t-title mt">{ideas[0].title}</div>
+            {ideas[0].hook && <div className="small mute" style={{ marginTop: 8 }}>«{ideas[0].hook}»</div>}
           </a>
         </>
       )}
@@ -278,6 +281,8 @@ function Home() {
           {goals.map((g: Row) => <GoalCard key={g.id} g={g} />)}
         </>
       )}
+      </div>
+      </div>
     </>
   );
 }
@@ -311,19 +316,21 @@ function Money() {
           <button className="btn sm" onClick={() => shift(1)} aria-label="Mese dopo">›</button>
         </div>
       </div>
-      <div className="card">
+      <div className="card hl">
         <div className="t-label">Netto</div>
-        <div className="t-hero" style={{ margin: "6px 0 12px", color: m.net >= 0 ? "var(--venom-soft)" : "var(--red)" }}>{eur(m.net)}</div>
+        <div className="t-hero" style={{ margin: "6px 0 0", color: m.net >= 0 ? "var(--venom-soft)" : "var(--red)" }}>{eur(m.net)}</div>
+        {m.inc + m.out > 0 && <div className="parti" aria-hidden="true"><i className="v" style={{ flexGrow: m.inc }} /><i style={{ flexGrow: m.out }} /></div>}
         <div className="grid2">
-          <div className="stat"><span className="t-label">Entrate</span><b>{eur(m.inc)}</b></div>
+          <div className="stat"><span className="t-label">Entrate</span><b className="venom">{eur(m.inc)}</b></div>
           <div className="stat"><span className="t-label">Spese</span><b>{eur(m.out)}</b></div>
         </div>
+        <Cresta mov={m.rows as any} mese={month} alta={120} />
       </div>
       <div className="t-h2">Per attività</div>
       <div className="rows">
         {Object.keys(m.by).length ? Object.entries(m.by).map(([a, v]) => (
           <div className="row" key={a} style={{ cursor: "default" }}>
-            <div className="grow"><div className="title">{a}</div><div className="sub">+{eur(v.inc)} · −{eur(v.out)}</div></div>
+            <div className="grow"><div className="title">{a}</div><div className="sub">Entrate {eur(v.inc)}, spese {eur(v.out)}</div><div className="bar" style={{ marginTop: 9 }}><i style={{ width: (Math.max(v.inc, v.out) / Math.max(1, ...Object.values(m.by).map((z) => Math.max(z.inc, z.out)))) * 100 + "%", background: v.inc >= v.out ? undefined : "var(--bone2)" }} /></div></div>
             <b className={v.inc - v.out >= 0 ? "venom" : "red"}>{eur(v.inc - v.out)}</b>
           </div>
         )) : <div className="empty">Nessun movimento questo mese.</div>}
@@ -338,7 +345,7 @@ function Money() {
           <button className="row" key={t.id} onClick={() => open("tx", t)}>
             <div className="grow">
               <div className="title">{t.note || t.category || t.activity}</div>
-              <div className="sub">{[fmtDay(t.date), t.activity, clientName(clients, t.client_id), t.source !== "manuale" ? t.source : null].filter(Boolean).join(" · ")}</div>
+              <div className="sub">{[fmtDay(t.date), t.activity, clientName(clients, t.client_id), t.source !== "manuale" ? t.source : null].filter(Boolean).join(", ")}</div>
             </div>
             <b className={t.kind === "entrata" ? "venom" : ""}>{t.kind === "entrata" ? "+" : "−"}{eur(Number(t.amount), 2)}</b>
           </button>
@@ -349,7 +356,7 @@ function Money() {
         {rec.map((r: Row) => (
           <button className="row" key={r.id} onClick={() => open("rec", r)}>
             <span className={"dot" + (r.active ? " on" : "")} />
-            <div className="grow"><div className="title">{r.note}</div><div className="sub">Ogni mese il giorno {r.day_of_month} · {r.activity}</div></div>
+            <div className="grow"><div className="title">{r.note}</div><div className="sub">Ogni mese il giorno {r.day_of_month}, {r.activity}</div></div>
             <b>{r.kind === "entrata" ? "+" : "−"}{eur(Number(r.amount))}</b>
           </button>
         ))}
@@ -373,10 +380,13 @@ function Clients({ filter, admin = true }: { filter: string | null; admin?: bool
     <>
       <div className="top"><div className="brand">Clienti</div><button className="btn sm" onClick={() => open("client")}>+ Nuovo</button></div>
       {admin && <div className="grid2" style={{ marginBottom: 14 }}>
-        <div className="card stat"><span className="t-label">Attivi al mese</span><b className="venom">{eur(monthly)}</b></div>
+        <div className="card stat"><span className="t-label">Attivi, al mese</span><b className="venom">{eur(monthly)}</b></div>
         <div className="card stat" style={{ marginTop: 0 }}><span className="t-label">In preventivo</span><b>{eur(pipeline)}</b></div>
       </div>}
-      <input className="input" placeholder="Cerca" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 10 }} />
+      <div className="fasi" role="group" aria-label="Quanti clienti in ogni fase">
+        {STAGES.filter(([v]) => v !== "perso").map(([v, l]) => { const n = rows.filter((c: Row) => c.stage === v).length; return <button key={v} type="button" className={v === "attivo" && n ? "piena" : undefined} onClick={() => go("/clienti?f=" + (["contattato", "preventivo"].includes(v) ? "potenziali" : "attivi"))}><b>{n}</b><span>{l}</span></button>; })}
+      </div>
+      <input className="input" placeholder="Cerca" aria-label="Cerca un cliente" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 10 }} />
       <div className="chips" style={{ marginBottom: 12 }}>
         {[["tutti", "Tutti"], ["potenziali", "Potenziali"], ["attivi", "Attivi"], ["persi", "Persi"]].map(([v, l]) => (
           <button key={v} className={"chip" + (f === v ? " on" : "")} onClick={() => go("/clienti?f=" + v)}>{l}</button>
@@ -385,8 +395,8 @@ function Clients({ filter, admin = true }: { filter: string | null; admin?: bool
       <div className="rows">
         {list.length ? list.map((c: Row) => (
           <button className="row" key={c.id} onClick={() => go("/clienti/" + c.id)}>
-            <span className={"dot" + (c.stage === "attivo" ? " on" : "")} />
-            <div className="grow"><div className="title">{c.name}</div><div className="sub">{[c.business, c.next_step].filter(Boolean).join(" · ")}</div></div>
+            <Sigla nome={c.name} fase={c.stage} />
+            <div className="grow"><div className="title">{c.name}</div><div className="sub">{[c.business, c.next_step].filter(Boolean).join(", ")}</div></div>
             <span className={"pill" + (c.stage === "attivo" ? " v" : c.stage === "preventivo" ? " a" : "")}>{stageLabel[c.stage]}</span>
           </button>
         )) : <div className="empty">Nessun cliente qui.</div>}
@@ -407,9 +417,8 @@ function ClientDetail({ id, admin }: { id: string; admin: boolean }) {
   return (
     <>
       <div className="top"><button className="btn sm" onClick={() => go("/clienti")}>‹ Clienti</button><button className="btn sm" onClick={() => open("client", c)}>Modifica</button></div>
-      <div className="t-hero" style={{ fontSize: 34 }}>{c.name}</div>
-      {c.business && <p className="mute">{c.business}</p>}
-      <div className="chips mt">{STAGES.map(([v, l]) => <button key={v} className={"chip" + (c.stage === v ? " on" : "")} onClick={() => setStage(v)}>{l}</button>)}</div>
+      <div className="flex" style={{ gap: 16 }}><Sigla nome={c.name} fase={c.stage} /><div><div className="t-hero" style={{ fontSize: 42 }}>{c.name}</div>{c.business && <div className="mute" style={{ marginTop: 5 }}>{c.business}</div>}</div></div>
+      <div className="chips mt" style={{ flexWrap: "wrap" }}>{STAGES.map(([v, l]) => <button key={v} className={"chip" + (c.stage === v ? " on" : "")} onClick={() => setStage(v)}>{l}</button>)}</div>
       <div className="card mt">
         {c.next_step && <p style={{ marginTop: 0 }}><span className="t-label">Prossimo passo</span><br />{c.next_step}</p>}
         <div className="flex wrap">
@@ -424,13 +433,13 @@ function ClientDetail({ id, admin }: { id: string; admin: boolean }) {
             <button className="btn sm" onClick={async () => { await db.update("clients", id, { stage: c.stage }); toast("Segnato: sentito oggi"); }}>Sentito oggi</button>
           </p>
         )}
-        {admin && c.monthly_value != null && <p className="small mute">Valore: {eur(Number(c.monthly_value))}/mese · Incassato in tutto: {eur(total)}</p>}
+        {admin && c.monthly_value != null && <p className="small mute">Vale {eur(Number(c.monthly_value))} al mese. Incassato in tutto: {eur(total)}.</p>}
         {c.notes && <p className="prose small">{c.notes}</p>}
       </div>
       <div className="t-h2 flex between">Appuntamenti <button className="btn sm" onClick={() => open("event", undefined, id)}>+</button></div>
       <div className="rows">{events.length ? events.map((e: Row) => (
         <button className="row" key={e.id} onClick={() => open("event", e)}>
-          <div className="grow"><div className="title">{e.title}</div><div className="sub">{fmtDay(e.starts_at)} · {fmtTime(e.starts_at)}</div></div>
+          <div className="grow"><div className="title">{e.title}</div><div className="sub">{fmtDay(e.starts_at)}, ore {fmtTime(e.starts_at)}</div></div>
         </button>)) : <div className="empty">Nessuno.</div>}</div>
       {admin && (
         <>
@@ -456,9 +465,9 @@ function Agenda({ saluta = false }: { saluta?: boolean }) {
   for (const e of rows as Row[]) (groups[new Date(e.starts_at).toDateString()] ??= []).push(e);
   return (
     <>
-      {saluta && chi && <p className="t-h2" style={{ margin: "4px 2px 2px" }}>Ciao {chi}.</p>}
+      {saluta && chi && <p className="t-h2" style={{ margin: "4px 2px 16px" }}>Ciao {chi}.</p>}
       {saluta && daVedere() > 0 && (
-        <button className="card hl" style={{ display: "block", width: "100%", textAlign: "left", marginBottom: 14 }} onClick={() => go("/corsi")}>
+        <button className="card hl" onClick={() => go("/corsi")}>
           <div className="title">{daVedere() === 11 ? "Inizia da qui: 11 video brevi" : `Ti mancano ${daVedere()} video nei Corsi`}</div>
           <div className="sub">Un minuto ciascuno. Parti dal primo, «Come lavoriamo».</div>
         </button>
@@ -468,12 +477,16 @@ function Agenda({ saluta = false }: { saluta?: boolean }) {
         <button className={"chip" + (!past ? " on" : "")} onClick={() => setPast(false)}>In arrivo</button>
         <button className={"chip" + (past ? " on" : "")} onClick={() => setPast(true)}>Passati</button>
       </div>
-      {Object.keys(groups).length === 0 && <div className="rows"><div className="empty">Nessun appuntamento.</div></div>}
+      {!past && <div className="settimana" role="group" aria-label="I prossimi sette giorni">
+        {Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); const k = d.toDateString(), n = groups[k]?.length ?? 0; return (
+          <button key={k} type="button" className={(i ? "" : "oggi") + (n ? " pieno" : "")} aria-label={`${d.toLocaleDateString("it-IT", { weekday: "long", day: "numeric" })}: ${n ? n + (n === 1 ? " appuntamento" : " appuntamenti") : "libero"}`}
+            onClick={() => (n ? document.getElementById("g-" + ymd(d))?.scrollIntoView({ behavior: "smooth", block: "start" }) : open("event", undefined, { giorno: ymd(d) }))}><span>{d.toLocaleDateString("it-IT", { weekday: "short" })}</span><b>{d.getDate()}</b><i /></button>
+        ); })}
+      </div>}
+      {Object.keys(groups).length === 0 && <div className="rows"><div className="empty">{past ? "Nessun appuntamento passato." : "Nessun appuntamento. Tocca un giorno per segnarne uno."}</div></div>}
       {Object.entries(groups).map(([day, evs]) => (
-        <div key={day} style={{ marginBottom: 14 }}>
-          <div className="t-label" style={{ margin: "0 0 8px 4px", textTransform: "capitalize" }}>
-            {new Date(day).toDateString() === new Date().toDateString() ? "Oggi" : new Date(day).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}
-          </div>
+        <div key={day} id={"g-" + ymd(new Date(day))} className="giorno">
+          <div className="t-label">{new Date(day).toDateString() === new Date().toDateString() ? "Oggi" : new Date(day).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}</div>
           <div className="rows">{evs.map((e) => <EventRow key={e.id} e={e} clients={clients} />)}</div>
         </div>
       ))}
@@ -504,17 +517,17 @@ function Work() {
       {view === "stato" ? (
         <>
           <div className="chips" style={{ marginBottom: 12 }}>
-            {TASK_STATUS.map(([v, l]) => <button key={v} className={"chip" + (st === v ? " on" : "")} onClick={() => setSt(v)}>{l} · {counts[v]}</button>)}
+            {TASK_STATUS.map(([v, l]) => <button key={v} className={"chip" + (st === v ? " on" : "")} onClick={() => setSt(v)}>{l} {counts[v]}</button>)}
           </div>
           <div className="rows">
             {(rows as Row[]).filter((t) => t.status === st).map((t) => (
-              <div key={t.id} style={{ display: "flex", alignItems: "center", borderBottom: "1px solid var(--line)" }}>
+              <div key={t.id} style={{ display: "flex", alignItems: "center" }}>
                 <div style={{ flex: 1, minWidth: 0 }}><TaskRow t={t} clients={clients} /></div>
                 {st !== "consegnato" && (
-                  <button className="btn sm" style={{ marginRight: 12 }} aria-label="Avanti" onClick={async () => {
+                  <button className="btn sm" style={{ marginRight: 14, width: 44, padding: 0 }} aria-label="Avanti" onClick={async () => {
                     const next = TASK_STATUS[TASK_STATUS.findIndex(([v]) => v === st) + 1][0];
                     await db.update("tasks", t.id!, { status: next }); toast(statusLabel[next]);
-                  }}>→</button>
+                  }}><span className="freccia">{icons.avanti}</span></button>
                 )}
               </div>
             ))}
@@ -526,7 +539,7 @@ function Work() {
           {Object.keys(byWeek).length === 0 && <div className="rows"><div className="empty">Aggiungi reel, caroselli e post con una data: li vedi qui settimana per settimana.</div></div>}
           {Object.entries(byWeek).map(([w, ts]) => (
             <div key={w} style={{ marginBottom: 14 }}>
-              <div className="t-label" style={{ margin: "0 0 8px 4px" }}>{w}</div>
+              <div className="t-label" style={{ margin: "0 0 10px 4px" }}>{w}</div>
               <div className="rows">{ts.map((t) => <TaskRow key={t.id} t={t} clients={clients} />)}</div>
             </div>
           ))}
@@ -538,16 +551,23 @@ function Work() {
 
 // ───────── Altro ─────────
 function More({ admin }: { admin: boolean }) {
-  const items = admin
-    ? [["../stato", "Stato del sistema: cosa è acceso"], ["../richieste", "Richieste dalla pagina"], ["../corsi", "Corsi e aggiornamenti per chi collabora"], ["../registro", "Registro dell'assistente: cosa ha risposto"], ["../squadra", "Squadra di agenti"], ["../agenti", "Agenti dei clienti"], ["../rotta", "Rotta verso il traguardo"], ["../piano", "Piano settimana per settimana"], ["../messaggi", "Listino e messaggi pronti"], ["../video", "Numeri dei video"], ["obiettivi", "Obiettivi del mese"], ["crediti", "Crediti AI"], ["fatture", "Fatture per il commercialista"], ["impostazioni", "Impostazioni"]]
-    : [["impostazioni", "Impostazioni"]];
+  const G: [string, [string, string, React.ReactNode, string?][]][] = admin
+    ? [["Ogni giorno", [["/richieste", "Richieste dalla pagina", icons.inbox], ["/squadra", "Squadra di agenti", icons.squadra], ["/agenti", "Agenti dei clienti", icons.chat], ["/video", "Numeri dei video", icons.numeri]]],
+      ["Dove stai andando", [["/rotta", "Rotta verso il traguardo", icons.rotta], ["/piano", "Piano settimana per settimana", icons.piano], ["/altro/obiettivi", "Obiettivi del mese", icons.mira], ["/messaggi", "Listino e messaggi pronti", icons.prezzi]]],
+      ["Conti", [["/altro/fatture", "Fatture per il commercialista", icons.fattura], ["/altro/crediti", "Crediti AI", icons.crediti]]],
+      ["Chi collabora", [["/corsi", "Corsi e aggiornamenti", icons.play], ["/registro", "Cosa ha risposto l'assistente", icons.registro]]],
+      ["Le altre app", [["../radar/", "RADAR", icons.radar, "Cosa va di moda oggi"], ["../voce/", "VOCE", icons.voce, "Il tuo assistente a voce"]]],
+      ["Sistema", [["/stato", "Cosa è acceso", icons.stato], ["/altro/impostazioni", "Impostazioni", icons.gear]]]]
+    : [["Il tuo telefono", [["/altro/impostazioni", "Impostazioni", icons.gear]]]];
   return (
     <>
       <div className="top"><div className="brand">Altro</div></div>
-      <div className="rows">
-        {items.map(([k, l]) => <button key={k} className="row" onClick={() => go(k.startsWith("../") ? k.slice(2) : "/altro/" + k)}><span className="grow title">{l}</span><span className="mute">›</span></button>)}
-        {admin && <a className="row" href="../radar/"><span className="grow title">Apri <span className="venom">RADAR</span></span><span className="mute">›</span></a>}
-      </div>
+      {G.map(([titolo, voci]) => (
+        <div className="gruppo" key={titolo}>
+          <div className="t-label">{titolo}</div>
+          <div className="rows">{voci.map(([k, l, ic, sotto]) => k.startsWith("..") ? <Voce key={k} icona={ic} nome={l} sotto={sotto} href={k} /> : <Voce key={k} icona={ic} nome={l} sotto={sotto} onClick={() => go(k)} />)}</div>
+        </div>
+      ))}
     </>
   );
 }
@@ -577,9 +597,9 @@ function Credits() {
         return (
           <button key={c.id} className="card" style={{ width: "100%", textAlign: "left", display: "block", cursor: "pointer" }} onClick={() => open("credit", c)}>
             <div className="flex between"><b>{c.tool}</b>{low && <span className="pill a">Bassi</span>}</div>
-            <div className="t-hero" style={{ fontSize: 30, margin: "6px 0" }}>{Number(c.balance).toLocaleString("it-IT")}</div>
+            <div className="t-hero" style={{ fontSize: 46, margin: "8px 0 10px" }}>{Number(c.balance).toLocaleString("it-IT")}</div>
             {pct != null && <div className={"bar" + (low ? " warn" : "")}><i style={{ width: pct + "%" }} /></div>}
-            <div className="small mute mt">{[c.monthly && `${Number(c.monthly).toLocaleString("it-IT")} al mese`, c.renew_day && `si rinnova il ${c.renew_day}`, c.cost_eur && eur(Number(c.cost_eur)) + "/mese"].filter(Boolean).join(" · ") || "Tocca per aggiornare"}</div>
+            <div className="small mute mt">{[c.monthly && `${Number(c.monthly).toLocaleString("it-IT")} al mese`, c.renew_day && `si rinnova il ${c.renew_day}`, c.cost_eur && eur(Number(c.cost_eur)) + "/mese"].filter(Boolean).join(", ") || "Tocca per aggiornare"}</div>
           </button>
         );
       })}
@@ -664,7 +684,7 @@ function Inviti() {
       {pw && (
         <div className="card" style={{ borderColor: "var(--venom)" }}>
           {pw.password
-            ? <><div className="small">Account pronto per {pw.email}. Password provvisoria, la vedi solo adesso:</div><div className="title" style={{ margin: "8px 0", fontFamily: "var(--mono)", userSelect: "all" }}>{pw.password}</div><div className="small mute">Dagliela tu. Entra con email e password e la cambia da Impostazioni.</div></>
+            ? <><div className="small">Account pronto per {pw.email}. Password provvisoria, la vedi solo adesso:</div><div className="title" style={{ margin: "8px 0", fontFamily: "ui-monospace, monospace", userSelect: "all" }}>{pw.password}</div><div className="small mute">Dagliela tu. Entra con email e password e la cambia da Impostazioni.</div></>
             : <div className="small">{pw.email} ha già un account: entra con la password che ha.</div>}
           <button className="btn sm mt" onClick={() => setPw(null)}>Ho fatto</button>
         </div>
@@ -695,7 +715,7 @@ function Settings({ admin }: { admin: boolean }) {
           <div className="grow"><div className="title">Notifiche</div><div className="sub">{admin ? "Appuntamenti, pagamenti, consegne, crediti, riepilogo del lunedì" : "Richieste nuove e promemoria degli appuntamenti"}</div></div>
           <button className="btn sm" onClick={() => enablePush("regia").then(() => testPush()).then((n) => toast(n ? "Notifiche attive: ti ho mandato una prova" : "Attivate, ma la prova non è arrivata: riapri l'app e riprova")).catch((e) => toast(e.message))}>Attiva e prova</button>
         </div>
-        {!DEMO && <button className="row" onClick={() => setPwOpen(true)}><span className="grow title">Imposta o cambia password</span><span className="mute">›</span></button>}
+        {!DEMO && <button className="row" onClick={() => setPwOpen(true)}><span className="grow title">Imposta o cambia password</span><span className="freccia">{icons.avanti}</span></button>}
         {DEMO
           ? <button className="row" onClick={() => { db.resetDemo(); toast("Anteprima azzerata"); }}><span className="grow title">Rimetti i dati di esempio</span></button>
           : <button className="row" onClick={() => supabase!.auth.signOut()}><span className="grow title red">Esci</span></button>}

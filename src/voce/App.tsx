@@ -1,7 +1,8 @@
 // VOCE: si parla con un tasto, risponde a voce (voce dell'iPhone, oppure ElevenLabs con l'interruttore).
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "../shared/db";
-import { Login, toast, Toaster, useSession } from "../shared/kit";
+import { icons, Login, toast, Toaster, useSession } from "../shared/kit";
+import { sfera, type Stato } from "./sfera";
 
 type M = { role: "user" | "assistant"; content: string };
 type Cfg = { nome: string; cervello: "sonnet" | "haiku"; voce: "iphone" | "eleven"; eleven_voice?: string; cervello_acceso: boolean; eleven: boolean; token: string };
@@ -45,6 +46,14 @@ function sblocca() {
   sbloccato = true;
 }
 
+/** Il pulsante per parlare: la sfera cambia movimento con lo stato. */
+function Microfono({ stato, etichetta, onTocca }: { stato: Stato; etichetta: string; onTocca: () => void }) {
+  const tela = useRef<HTMLCanvasElement>(null), ora = useRef(stato);
+  ora.current = stato;
+  useEffect(() => (tela.current ? sfera(tela.current, () => ora.current) : undefined), []);
+  return <button className={"voce-mic " + stato} onClick={onTocca} aria-label={etichetta}><canvas ref={tela} aria-hidden="true" /><span /></button>;
+}
+
 export default function App() {
   const session = useSession();
   if (session === "loading") return <div className="login mute">…</div>;
@@ -55,7 +64,7 @@ export default function App() {
 function Voce() {
   const [cfg, setCfg] = useState<Cfg | null>(null);
   const [msgs, setMsgs] = useState<M[]>(() => { try { return JSON.parse(store.get("voce_chat") || "[]").slice(-20); } catch { return []; } });
-  const [stato, setStato] = useState<"fermo" | "ascolto" | "penso" | "parlo">("fermo");
+  const [stato, setStato] = useState<Stato>("fermo");
   const [parziale, setParziale] = useState("");
   const [scrivi, setScrivi] = useState("");
   const [imp, setImp] = useState(false);
@@ -125,17 +134,17 @@ function Voce() {
     <div className="voce">
       <div className="voce-top">
         <div className="brand">{cfg?.nome || "VOCE"}<i>.</i></div>
-        <button className="btn sm" onClick={() => setImp(true)}>Impostazioni</button>
+        <button className="tondo" aria-label="Impostazioni" onClick={() => setImp(true)}>{icons.gear}</button>
       </div>
       {cfg && !cfg.cervello_acceso && <p className="small voce-warn">Manca la chiave di Claude: si mette in REGIA → Altro → Stato del sistema. Intanto funziona solo il buongiorno semplice.</p>}
       <div className="voce-detto">
-        {stato === "ascolto" ? <p className="voce-tu">{parziale || "…"}</p> : ultimo ? <p>{ultimo.content}</p> : <p className="mute">Dimmi i turni della settimana, chiedimi com'è la giornata o fammi una domanda qualsiasi.</p>}
+        {stato === "ascolto" ? <p className="voce-tu">{parziale || "…"}</p> : ultimo ? <p className={ultimo.content.length > 130 ? "lungo" : undefined}>{ultimo.content}</p> : <p>Dimmi i turni della settimana, chiedimi com'è la giornata o fammi una domanda qualsiasi.</p>}
       </div>
-      <button className={"voce-mic " + stato} onClick={ascolta} aria-label={etichetta}><span /></button>
+      <Microfono stato={stato} etichetta={etichetta} onTocca={ascolta} />
       <div className="voce-label">{etichetta}</div>
       <form className="voce-scrivi" onSubmit={(e) => { e.preventDefault(); manda(scrivi); setScrivi(""); }}>
         <input className="input" placeholder="Oppure scrivi o detta qui" value={scrivi} onChange={(e) => setScrivi(e.target.value)} />
-        <button className="btn primary" disabled={!scrivi.trim() || stato === "penso"}>Vai</button>
+        <button className="btn primary" aria-label="Manda" disabled={!scrivi.trim() || stato === "penso"}>{icons.entrata}</button>
       </form>
       <div className="voce-azioni">
         <button className="btn sm" onClick={buongiorno}>Buongiorno</button>

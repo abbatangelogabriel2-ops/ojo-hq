@@ -30,7 +30,7 @@ Primo controllo il 13 dicembre 2026, secondo il 22 dicembre 2026 (in fondo). Qui
 
 In più, quando colleghi Claude: su Vercel la variabile `MCP_KEY` deve avere almeno 24 caratteri a caso.
 
-4. **Accesso in due passaggi** su Google, GitHub, Vercel, Supabase, Anthropic e Instagram. Chi entra in uno di questi account salta tutte le protezioni del sito: è il punto più debole che resta.
+4. **Accesso in due passaggi** su Google, GitHub, Vercel, Supabase, Anthropic e Instagram. Da questi account dipende tutto il resto.
 
 ## Limiti da conoscere
 
@@ -77,8 +77,14 @@ Fatto sul sito acceso, solo guardando, e sul codice con prove in un ambiente fin
 6. Le pagine private possono parlare solo con il nostro database, non con qualunque progetto Supabase; le pagine pubbliche solo con il sito stesso.
 7. Le password nuove hanno almeno 12 caratteri.
 8. Tolte le librerie con difetti noti (erano solo strumenti di costruzione): `npm audit` segna zero.
+9. Su un telefono lento chi collabora poteva trovare REGIA vuota all'apertura. Ora la pagina compare sempre.
+10. Nei moduli, toccare il titolo di un gruppo di pulsanti premeva il primo: la parola «Stato» poteva spegnere la pagina dei clienti. Ora si preme solo il pulsante.
+11. Con il gesto «indietro» una scheda aperta restava sopra alla pagina nuova. Ora si chiude.
+12. Nella demo, una domanda scritta a metà prenotazione veniva presa per il nome del cliente. Ora riceve risposta e la prenotazione riprende.
 
-**Prove che restano nel progetto:** `npm run prove` (17, sul server). Da rifare dopo ogni modifica alle funzioni in `api/`.
+**Esame automatico di Supabase:** 0 errori, 6 avvisi. Tre si chiudono con `supabase/sicurezza-2026-12-22.sql`; due sono voluti (`is_admin` e `is_member` servono alle regole e rispondono solo sì o no su chi chiede); uno, il controllo delle password già rubate altrove, c'è solo nel piano a pagamento.
+
+**Prove che restano nel progetto:** `npm run prove` (23: 18 sul server, 5 sulla demo). Da rifare dopo ogni modifica alle funzioni in `api/`.
 
 **Limiti che restano:**
 

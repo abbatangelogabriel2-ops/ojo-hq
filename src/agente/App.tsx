@@ -1,6 +1,6 @@
 // Pagina pubblica dell'agente di un'attività: una chat. Si apre da link, da QR o dentro il sito del cliente.
 // Mostra solo testo: niente di quello che arriva dal server viene eseguito.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 type Info = { nome: string; saluto: string; suggerimenti: string[]; colore: string; privacy: string; contatto: { telefono: string; whatsapp: string; email: string; sito: string } };
 type Msg = { role: "user" | "assistant"; content: string };
@@ -30,7 +30,6 @@ export default function App() {
   const [testo, setTesto] = useState("");
   const [scrive, setScrive] = useState(false);
   const [fine, setFine] = useState(false);
-  const fondo = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(slug)) { setStato("spento"); return; }
@@ -38,7 +37,7 @@ export default function App() {
       .then(async (r) => { const j = r.ok ? await r.json() : null; if (!j || typeof j.nome !== "string" || !j.nome) throw new Error("spento"); setInfo(j); setStato("ok"); document.title = j.nome; })
       .catch(() => setStato("spento"));
   }, [slug]);
-  useEffect(() => { if (msgs.length) fondo.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [msgs, scrive]);
+  useEffect(() => { if (msgs.length) window.scrollTo({ top: document.documentElement.scrollHeight, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, [msgs, scrive]);
 
   const invia = async (t0: string) => {
     const t = t0.trim().slice(0, 600);
@@ -56,46 +55,41 @@ export default function App() {
     setScrive(false);
   };
 
-  const wrap = { maxWidth: 520, margin: "0 auto", minHeight: "100dvh", display: "flex", flexDirection: "column" as const, padding: embed ? "12px 12px 10px" : "16px 14px calc(14px + env(safe-area-inset-bottom))" };
-  if (stato === "carico") return <div style={wrap}><p className="small mute">Un momento…</p></div>;
-  if (stato === "spento" || !info) return <div style={wrap}><div className="brand">Assistente</div><p className="mute">Questo assistente non è attivo.</p></div>;
+  const guscio = "ch" + (embed ? " dentro" : "");
+  if (stato === "carico") return <div className={guscio}><p className="small mute">Un momento…</p></div>;
+  if (stato === "spento" || !info) return <div className={guscio}><div className="ch-chi"><span className="sigla" aria-hidden="true">?</span><div><b>Questo assistente non è attivo</b><span>Contatta direttamente l'attività.</span></div></div></div>;
 
-  const accent = info.colore || "#39FF14";
   const c = info.contatto;
-  const bolla = (m: Msg) => ({
-    alignSelf: m.role === "user" ? "flex-end" as const : "flex-start" as const, maxWidth: "86%", padding: "9px 13px", borderRadius: 16, whiteSpace: "pre-wrap" as const, overflowWrap: "anywhere" as const,
-    background: m.role === "user" ? accent : "var(--card)", color: m.role === "user" ? ink(accent) : "inherit", border: m.role === "user" ? "none" : "1px solid var(--line)",
-  });
+  // Il colore è quello dell'attività; senza, resta la carta chiara.
+  const tinta = info.colore ? ({ "--tinta": info.colore, "--su-tinta": ink(info.colore) } as React.CSSProperties) : undefined, col = info.colore ? " colore" : "";
+  const p = info.nome.replace(/[^\p{L}\p{N} ]/gu, "").trim().split(/\s+/).filter(Boolean);
+  const sigla = ((p[0]?.[0] ?? "") + (p.length > 1 ? p[p.length - 1][0] : p[0]?.[1] ?? "")).toUpperCase();
   return (
-    <div style={wrap}>
-      <div className="brand" style={{ fontSize: embed ? 22 : undefined }}>{info.nome}</div>
-      <p className="small mute" style={{ margin: "2px 0 10px" }}>Assistente virtuale: è un'intelligenza artificiale e può sbagliare. Per le conferme vale la risposta dell'attività.</p>
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8, paddingBottom: 8 }} aria-live="polite">
-        {info.saluto && <div style={bolla({ role: "assistant", content: "" })}>{info.saluto}</div>}
-        {msgs.map((m, i) => <div key={i} style={bolla(m)}>{m.content}</div>)}
-        {scrive && <div className="small mute" style={{ padding: "4px 12px" }}>sta scrivendo…</div>}
-        <div ref={fondo} />
+    <div className={guscio} style={tinta}>
+      <div className="ch-chi"><span className={"sigla" + col} aria-hidden="true">{sigla}</span><div><b>{info.nome}</b><span>Assistente virtuale: è un'intelligenza artificiale e può sbagliare. Per le conferme vale la risposta dell'attività.</span></div></div>
+      <div className="ch-msgs" aria-live="polite">
+        {info.saluto && <div className="ch-b lui">{info.saluto}</div>}
+        {msgs.map((m, i) => <div key={i} className={m.role === "user" ? "ch-b tu" + col : "ch-b lui"}>{m.content}</div>)}
+        {scrive && <div className="ch-scrive" aria-label="Sta scrivendo"><i /><i /><i /></div>}
       </div>
-      {msgs.length === 0 && info.suggerimenti.length > 0 && (
-        <div style={{ display: "flex", gap: 8, overflowX: "auto", padding: "6px 0" }}>
-          {info.suggerimenti.map((d) => <button key={d} className="chip" onClick={() => invia(d)}>{d}</button>)}
-        </div>
-      )}
-      <form style={{ display: "flex", gap: 8, marginTop: 6 }} onSubmit={(e) => { e.preventDefault(); invia(testo); }}>
-        <input className="input" style={{ flex: 1 }} placeholder={fine ? "Per oggi è tutto" : "Scrivi la tua domanda"} maxLength={600} disabled={fine} value={testo} onChange={(e) => setTesto(e.target.value)} aria-label="Messaggio" />
-        <button className="btn" type="submit" disabled={scrive || fine} style={{ background: accent, color: ink(accent), borderColor: accent, fontWeight: 600 }}>Invia</button>
-      </form>
+      <div className="ch-giu">
+        {msgs.length === 0 && info.suggerimenti.length > 0 && <div className="chips">{info.suggerimenti.map((d) => <button key={d} type="button" className="chip" onClick={() => invia(d)}>{d}</button>)}</div>}
+        <form className="ch-form" onSubmit={(e) => { e.preventDefault(); invia(testo); }}>
+          <input className="input" placeholder={fine ? "Per oggi è tutto" : "Scrivi la tua domanda"} maxLength={600} disabled={fine} value={testo} onChange={(e) => setTesto(e.target.value)} aria-label="Messaggio" enterKeyHint="send" />
+          <button type="submit" className={col.trim() || undefined} aria-label="Invia" disabled={scrive || fine || !testo.trim()}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V6M6 11.5L12 5.5l6 6" /></svg></button>
+        </form>
+      </div>
       {(c.telefono || c.whatsapp || c.email || web(c.sito)) && (
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+        <div className="ch-vie">
           {c.telefono && <a className="btn sm" href={tel(c.telefono)}>Chiama</a>}
           {c.whatsapp && <a className="btn sm" href={wa(c.whatsapp)} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
           {c.email && <a className="btn sm" href={mail(c.email)}>Email</a>}
           {web(c.sito) && <a className="btn sm" href={web(c.sito)} target="_blank" rel="noopener noreferrer">Sito</a>}
         </div>
       )}
-      <p className="small mute" style={{ marginTop: 10 }}>
+      <p className="ch-avviso">
         Non scrivere dati delicati. I messaggi sono elaborati da un servizio di intelligenza artificiale; se chiedi di essere ricontattato, nome e contatto vengono passati all'attività.
-        {info.privacy && <> <a href={info.privacy} target="_blank" rel="noopener noreferrer">Informativa privacy</a>.</>}
+        {info.privacy && web(info.privacy) && <> <a href={web(info.privacy)} target="_blank" rel="noopener noreferrer">Informativa privacy</a>.</>}
       </p>
     </div>
   );

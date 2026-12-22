@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { db, type Row } from "../shared/db";
-import { DangerButton, Field, num, Seg, Sheet, thisMonth, today, toast, toLocalInput, useList } from "../shared/kit";
+import { DangerButton, Field, Gruppo, num, Seg, Sheet, thisMonth, today, toast, toLocalInput, useList } from "../shared/kit";
 
 export const ACTIVITIES = ["Studio", "Pizzeria", "TikTok Shop", "Musica", "Altro"];
 export const STAGES: [string, string][] = [
@@ -45,9 +45,9 @@ export function TxForm({ initial, kind = "entrata", onClose }: { initial?: Row; 
         <Seg value={r.kind} options={[["entrata", "Entrata"], ["spesa", "Spesa"]]} onChange={(v) => set("kind", v)} />
         <input className="amount-input" inputMode="decimal" placeholder="0 €" value={r.amount} onChange={(e) => set("amount", e.target.value)} required autoFocus aria-label="Importo" />
         <Field label="Per cosa"><input className="input" placeholder="Es. acconto video" value={r.note ?? ""} onChange={(e) => set("note", e.target.value)} /></Field>
-        <Field label="Attività">
+        <Gruppo label="Attività">
           <div className="chips">{ACTIVITIES.map((a) => <button type="button" key={a} className={"chip" + (r.activity === a ? " on" : "")} onClick={() => set("activity", a)}>{a}</button>)}</div>
-        </Field>
+        </Gruppo>
         <div className="grid2">
           <Field label="Data"><input className="input" type="date" value={r.date} onChange={(e) => set("date", e.target.value)} /></Field>
           <Field label="Categoria"><input className="input" placeholder="Es. strumenti AI" value={r.category ?? ""} onChange={(e) => set("category", e.target.value)} /></Field>
@@ -82,9 +82,9 @@ export function RecurringForm({ initial, onClose }: { initial?: Row; onClose: ()
   );
 }
 
-export function EventForm({ initial, clientId, onClose }: { initial?: Row; clientId?: string; onClose: () => void }) {
+export function EventForm({ initial, clientId, giorno, onClose }: { initial?: Row; clientId?: string; giorno?: string; onClose: () => void }) {
   const [r, setR] = useState<Row>(initial ?? { title: "", starts_at: "", place: "", kind: "appuntamento", client_id: clientId ?? null, notes: "" });
-  const [when, setWhen] = useState(toLocalInput(initial?.starts_at ?? (() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0); return d.toISOString(); })()));
+  const [when, setWhen] = useState(!initial && giorno ? giorno + "T10:00" : toLocalInput(initial?.starts_at ?? (() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0); return d.toISOString(); })()));
   const set = (k: string, v: any) => setR({ ...r, [k]: v });
   return (
     <Sheet title={initial ? "Modifica appuntamento" : "Nuovo appuntamento"} onClose={onClose}>
@@ -109,8 +109,8 @@ export function TaskForm({ initial, clientId, onClose }: { initial?: Row; client
     <Sheet title={initial ? "Modifica lavoro" : "Nuovo lavoro"} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); persist("tasks", initial, { ...r, due: r.due || null }, onClose, "Lavoro salvato"); }}>
         <Field label="Cosa"><input className="input" placeholder="Es. reel stelle di Natale" value={r.title} onChange={(e) => set("title", e.target.value)} required autoFocus /></Field>
-        <Field label="Tipo"><div className="chips">{TASK_KIND.map(([v, l]) => <button type="button" key={v} className={"chip" + (r.kind === v ? " on" : "")} onClick={() => set("kind", v)}>{l}</button>)}</div></Field>
-        <Field label="Stato"><div className="chips">{TASK_STATUS.map(([v, l]) => <button type="button" key={v} className={"chip" + (r.status === v ? " on" : "")} onClick={() => set("status", v)}>{l}</button>)}</div></Field>
+        <Gruppo label="Tipo"><div className="chips">{TASK_KIND.map(([v, l]) => <button type="button" key={v} className={"chip" + (r.kind === v ? " on" : "")} onClick={() => set("kind", v)}>{l}</button>)}</div></Gruppo>
+        <Gruppo label="Stato"><div className="chips">{TASK_STATUS.map(([v, l]) => <button type="button" key={v} className={"chip" + (r.status === v ? " on" : "")} onClick={() => set("status", v)}>{l}</button>)}</div></Gruppo>
         <div className="grid2">
           <Field label="Consegna"><input className="input" type="date" value={r.due ?? ""} onChange={(e) => set("due", e.target.value)} /></Field>
           <Field label="Canale"><input className="input" placeholder="Instagram, TikTok…" value={r.channel ?? ""} onChange={(e) => set("channel", e.target.value)} /></Field>
@@ -132,7 +132,7 @@ export function ClientForm({ initial, onClose }: { initial?: Row; onClose: () =>
       <form onSubmit={(e) => { e.preventDefault(); persist("clients", initial, { ...r, monthly_value: r.monthly_value === "" || r.monthly_value == null ? null : num(r.monthly_value) }, onClose, "Cliente salvato"); }}>
         <Field label="Nome"><input className="input" placeholder="Es. Sara Bianchi" value={r.name} onChange={(e) => set("name", e.target.value)} required autoFocus /></Field>
         <Field label="Attività"><input className="input" placeholder="Es. Vivaio Bianchi, Sondrio" value={r.business ?? ""} onChange={(e) => set("business", e.target.value)} /></Field>
-        <Field label="Fase"><div className="chips">{STAGES.map(([v, l]) => <button type="button" key={v} className={"chip" + (r.stage === v ? " on" : "")} onClick={() => set("stage", v)}>{l}</button>)}</div></Field>
+        <Gruppo label="Fase"><div className="chips">{STAGES.map(([v, l]) => <button type="button" key={v} className={"chip" + (r.stage === v ? " on" : "")} onClick={() => set("stage", v)}>{l}</button>)}</div></Gruppo>
         <div className="grid2">
           <Field label="Telefono"><input className="input" type="tel" value={r.phone ?? ""} onChange={(e) => set("phone", e.target.value)} /></Field>
           <Field label="Instagram"><input className="input" value={r.instagram ?? ""} onChange={(e) => set("instagram", e.target.value)} /></Field>
@@ -210,7 +210,7 @@ export function InvoiceForm({ initial, onClose }: { initial?: Row; onClose: () =
           <Field label="Data"><input className="input" type="date" value={r.date} onChange={(e) => set("date", e.target.value)} /></Field>
           <Field label="Scadenza pagamento"><input className="input" type="date" value={r.due ?? ""} onChange={(e) => set("due", e.target.value)} /></Field>
         </div>
-        <Field label="Stato"><div className="chips">{[["bozza", "Bozza"], ["al_commercialista", "Al commercialista"], ["emessa", "Emessa"], ["pagata", "Pagata"]].map(([v, l]) => <button type="button" key={v} className={"chip" + (r.status === v ? " on" : "")} onClick={() => set("status", v)}>{l}</button>)}</div></Field>
+        <Gruppo label="Stato"><div className="chips">{[["bozza", "Bozza"], ["al_commercialista", "Al commercialista"], ["emessa", "Emessa"], ["pagata", "Pagata"]].map(([v, l]) => <button type="button" key={v} className={"chip" + (r.status === v ? " on" : "")} onClick={() => set("status", v)}>{l}</button>)}</div></Gruppo>
         <Field label="Note per il commercialista"><textarea className="input" value={r.notes ?? ""} onChange={(e) => set("notes", e.target.value)} /></Field>
         <button className="btn primary block">Salva</button>
         {initial && <DangerButton onConfirm={() => del("invoices", initial.id!, onClose)} />}

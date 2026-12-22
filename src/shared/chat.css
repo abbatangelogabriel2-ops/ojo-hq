@@ -1,0 +1,76 @@
+/* Le due chat pubbliche: la demo e l'agente di un'attività. Fogli di grafite per chi risponde, carta chiara per chi scrive.
+   Nella demo il punto è uno: il messaggio che arriva al titolare. È l'unico foglio appeso al filo verde. */
+.ch { --riga: 62ch; max-width: 560px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; padding: calc(var(--safe-t) + 16px) 18px calc(var(--safe-b) + 18px); }
+.ch-testa { position: relative; }
+.ch-testa .tondo { text-decoration: none; }
+.ch-testa .tondo svg { transform: scaleX(-1); }
+.ch-testa h1 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: 46px; line-height: .96; letter-spacing: -.026em; text-wrap: balance; text-shadow: 0 2px 26px rgba(14, 16, 10, .9); }
+.ch-testa p { margin: 12px 0 0; max-width: 46ch; color: var(--bone2); font-size: 15px; line-height: 1.45; text-shadow: 0 1px 14px rgba(14, 16, 10, .9); }
+
+/* Chi risponde: iniziali, nome, che cos'è. */
+.ch-chi { display: flex; align-items: center; gap: 12px; }
+.ch-chi b { display: block; font-size: 17px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; }
+.ch-chi span:not(.sigla) { display: block; color: var(--mute); font-size: 14px; line-height: 1.35; margin-top: 2px; }
+
+.ch-msgs { flex: 1; display: flex; flex-direction: column; gap: 9px; padding: 16px 0 18px; }
+.ch-b { max-width: 85%; padding: 11px 15px; border-radius: 19px; font-size: 16px; line-height: 1.42; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ch-b.lui { align-self: flex-start; background: var(--s2); border-top-left-radius: 6px; box-shadow: inset 0 1px 0 rgba(242, 239, 232, .07); }
+.ch-b.tu { align-self: flex-end; background: var(--paper); color: var(--ink); border-top-right-radius: 6px; font-weight: 500; }
+/* Il foglio che arriva al titolare, con il filo che lo lega alla chat. */
+.ch-nota { position: relative; align-self: stretch; margin: 26px 0 4px; padding: 15px 17px 16px; border-radius: 17px; background: var(--paper); color: var(--ink); box-shadow: 0 22px 44px -26px #000; font-size: 16px; line-height: 1.42; }
+.ch-nota::before { content: ""; position: absolute; left: 27px; top: -30px; height: 24px; border-left: 2.5px dashed var(--venom); }
+.ch-nota::after { content: ""; position: absolute; left: 21px; top: -8px; width: 15px; height: 15px; border-radius: 50%; background: var(--venom); box-shadow: 0 0 0 4px var(--ink), 0 0 26px 4px rgba(57, 255, 20, .55); }
+.ch-nota b { display: block; margin: 3px 0 4px; font-size: 14px; font-weight: 600; color: var(--ink2); }
+.ch-nota.spiega { background: none; color: var(--bone2); box-shadow: inset 0 0 0 1px var(--line2); font-size: 14.5px; margin-top: 4px; }
+.ch-nota.spiega::before, .ch-nota.spiega::after { display: none; }
+.ch-scrive { align-self: flex-start; display: flex; align-items: center; gap: 5px; height: 42px; padding: 0 16px; border-radius: 19px 19px 19px 6px; background: var(--s2); }
+.ch-scrive i { width: 7px; height: 7px; border-radius: 50%; background: var(--bone2); opacity: .35; }
+
+/* Dove si scrive: resta a portata di pollice anche quando la chat è lunga. */
+.ch-giu { position: sticky; bottom: 0; z-index: 2; margin: 0 -18px; padding: 10px 18px calc(var(--safe-b) + 10px); background: linear-gradient(rgba(22, 24, 15, 0), var(--bg) 22px); }
+.ch-giu .chips { padding-bottom: 10px; }
+.ch-form { position: relative; }
+.ch-form .input { height: 56px; padding: 0 64px 0 18px; border-radius: 18px; background: #0F110A; }
+.ch-form button { position: absolute; right: 7px; top: 7px; width: 42px; height: 42px; border: 0; border-radius: 13px; display: grid; place-items: center; background: var(--bone); color: var(--ink); cursor: pointer; transition: transform .15s ease; }
+.ch-form button:active { transform: scale(.94); }
+.ch-form button:disabled { opacity: .4; }
+.ch-form svg, .ch-testa svg { width: 21px; height: 21px; }
+.ch-form .colore { background: var(--tinta); color: var(--su-tinta); }
+.ch-b.tu.colore { background: var(--tinta); color: var(--su-tinta); }
+.ch-chi .sigla.colore { background: var(--tinta); color: var(--su-tinta); }
+.ch-cta { margin-top: 8px; min-height: 58px; }
+.ch-vie { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.ch-avviso { margin: 12px 0 0; color: var(--mute); font-size: 13px; line-height: 1.45; }
+
+/* La demo: in testa la valle di notte, come nel resto. */
+.ch.prova .ch-testa { margin: calc((var(--safe-t) + 16px) * -1) -18px 0; padding: calc(var(--safe-t) + 16px) 18px 20px; min-height: 330px; display: flex; flex-direction: column; justify-content: space-between; gap: 40px; }
+.ch.prova .ch-testa::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(rgba(20, 22, 14, 0) 26%, rgba(20, 22, 14, .74) 60%), url(/valle/testata.webp) 100% 0 / cover; -webkit-mask-image: linear-gradient(#000 40%, transparent); mask-image: linear-gradient(#000 40%, transparent); }
+/* Dentro il sito di un'attività lo spazio è poco. */
+.ch.dentro { padding: 14px 14px 12px; }
+.ch.dentro .ch-giu { margin: 0 -14px; padding: 8px 14px 6px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .ch-scrive i { animation: ch-punto 1.1s ease-in-out infinite; }
+  .ch-scrive i:nth-child(2) { animation-delay: .16s; } .ch-scrive i:nth-child(3) { animation-delay: .32s; }
+  .ch-nota:not(.spiega) { animation: ch-posa .5s cubic-bezier(.2, .9, .3, 1.15) both; transform-origin: 28px 0; }
+}
+@keyframes ch-punto { 0%, 60%, 100% { opacity: .3; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
+@keyframes ch-posa { from { opacity: 0; transform: translateY(-14px) rotate(-1.6deg); } }
+
+/* Sul computer: a sinistra la valle con la spiegazione, a destra la chat, tutta in vista. */
+@media (min-width: 980px) {
+  .ch.prova { max-width: none; height: 100dvh; min-height: 640px; padding: 22px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(420px, 520px); grid-template-rows: 1fr auto; gap: 0 22px; }
+  .ch.prova .ch-testa { grid-area: 1 / 1 / 2 / 2; margin: 0; padding: 26px 34px 24px; min-height: 0; border-radius: 30px 30px 0 0; overflow: hidden; background: #14160E; }
+  .ch.prova .ch-testa::before { z-index: 0; background: linear-gradient(rgba(18, 20, 12, 0) 40%, #14160E 92%), url(/valle/testata-pc.webp) 60% 40% / cover; -webkit-mask-image: none; mask-image: none; }
+  .ch.prova .ch-testa > * { position: relative; }
+  .ch.prova .ch-testa h1 { font-size: 76px; max-width: 9.5em; }
+  .ch.prova .ch-testa p { font-size: 17px; }
+  .ch.prova .ch-fondo { grid-area: 2 / 1 / 3 / 2; background: #14160E; border-radius: 0 0 30px 30px; padding: 0 34px 34px; }
+  .ch.prova .ch-cta { width: auto; margin: 0; padding-inline: 26px; }
+  .ch.prova .ch-foglio { grid-area: 1 / 2 / 3 / 3; min-height: 0; border-radius: 30px; background: var(--s1); padding: 22px 22px 0; box-shadow: inset 0 1px 0 rgba(242, 239, 232, .07); }
+  .ch.prova .ch-msgs { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--s3) transparent; margin-inline: -22px; padding-inline: 22px; -webkit-mask-image: linear-gradient(transparent, #000 20px, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(transparent, #000 20px, #000 calc(100% - 18px), transparent); }
+  .ch.prova .ch-b.lui, .ch.prova .ch-scrive { background: var(--s3); }
+  .ch.prova .ch-giu { margin: 0 -22px; padding: 12px 22px 22px; background: none; }
+  .ch.prova .chip { background: var(--s2); font-size: 14px; padding-inline: 13px; min-height: 38px; }
+}
+.ch-foglio { flex: 1; display: flex; flex-direction: column; }

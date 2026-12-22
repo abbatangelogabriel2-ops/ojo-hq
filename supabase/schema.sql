@@ -329,6 +329,8 @@ grant select, insert, update, delete on all tables in schema public to authentic
 grant all on all tables in schema public to service_role;
 revoke all on all tables in schema public from anon;
 revoke execute on function public.is_admin(), public.is_member() from public, anon;
+-- La funzione che prepara un account nuovo parte da sola: nessuno la chiama da fuori.
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
 grant execute on function public.is_admin(), public.is_member() to authenticated, service_role;
 
 -- ───────── Sicurezza (RLS) ─────────
@@ -402,7 +404,7 @@ create policy own_push on public.push_subscriptions for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 -- Le colonne updated_at dei clienti
-create or replace function public.touch() returns trigger language plpgsql as $$
+create or replace function public.touch() returns trigger language plpgsql set search_path = '' as $$
 begin new.updated_at = now(); return new; end $$;
 drop trigger if exists clients_touch on public.clients;
 create trigger clients_touch before update on public.clients for each row execute function public.touch();

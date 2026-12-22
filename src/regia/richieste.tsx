@@ -1,7 +1,7 @@
 // Richieste dalla pagina pubblica: si leggono qui e si confermano qui. Un appuntamento nasce solo dalla conferma.
 import { useState } from "react";
 import { db, type Row } from "../shared/db";
-import { Field, go, mailHref, Seg, Sheet, telHref, toast, useList } from "../shared/kit";
+import { Field, Gruppo, go, mailHref, Seg, Sheet, telHref, toast, useList, icons } from "../shared/kit";
 import { useSetting } from "./rotta";
 
 // Gli stessi prodotti di partenza che usa il server (api/richiesta.ts) quando non ne hai scritti di tuoi.
@@ -41,7 +41,7 @@ export function RichiesteCard() {
     <button className="card blk-osso mt flex" style={{ width: "100%", textAlign: "left", cursor: "pointer" }} onClick={() => go("/richieste")}>
       <span className="dot on" />
       <span className="title" style={{ flex: 1 }}>{n === 1 ? "1 richiesta nuova dalla pagina" : `${n} richieste nuove dalla pagina`}</span>
-      <span className="mute">›</span>
+      <span className="freccia">{icons.avanti}</span>
     </button>
   );
 }
@@ -203,12 +203,12 @@ function Pagina({ onClose }: { onClose: () => void }) {
         <div className="small mute" style={{ wordBreak: "break-all" }}>{link}</div>
         <div className="flex wrap mt"><a className="btn sm" href={link} target="_blank" rel="noopener noreferrer">Apri</a><button className="btn sm" onClick={() => copy(link, "Link copiato")}>Copia link</button></div>
       </div>
-      <Field label="Stato"><Seg<"off" | "on"> value={v.attiva === true ? "on" : "off"} options={[["off", "Spenta"], ["on", "Accesa"]]} onChange={(x) => set("attiva", x === "on")} /></Field>
+      <Gruppo label="Stato"><Seg<"off" | "on"> value={v.attiva === true ? "on" : "off"} options={[["off", "Spenta"], ["on", "Accesa"]]} onChange={(x) => set("attiva", x === "on")} /></Gruppo>
       <Field label="Chi riceve i dati: nome, cognome e partita IVA"><input className="input" maxLength={120} value={v.titolare ?? ""} onChange={(e) => set("titolare", e.target.value)} /></Field>
       <Field label="Email per chi vuole farsi cancellare i dati"><input className="input" type="email" maxLength={120} value={v.email ?? ""} onChange={(e) => set("email", e.target.value)} /></Field>
       <Field label="Frase sotto la domanda"><input className="input" maxLength={160} value={v.sottotitolo ?? ""} onChange={(e) => set("sottotitolo", e.target.value)} /></Field>
       <Field label="Cosa offri, una riga per voce: Nome | descrizione"><textarea className="input" rows={6} maxLength={1800} value={righe} onChange={(e) => setProd(e.target.value)} /></Field>
-      <Field label="Possono proporre una chiamata"><Seg<"si" | "no"> value={v.chiamate === false ? "no" : "si"} options={[["si", "Sì"], ["no", "No"]]} onChange={(x) => set("chiamate", x === "si")} /></Field>
+      <Gruppo label="Possono proporre una chiamata"><Seg<"si" | "no"> value={v.chiamate === false ? "no" : "si"} options={[["si", "Sì"], ["no", "No"]]} onChange={(x) => set("chiamate", x === "si")} /></Gruppo>
       <Field label="Instagram, senza chiocciola"><input className="input" maxLength={40} value={v.instagram ?? ""} placeholder="gab.riel.it" onChange={(e) => set("instagram", e.target.value)} /></Field>
       <button className="btn primary block mt" onClick={salva}>Salva</button>
       <div className="card mt">

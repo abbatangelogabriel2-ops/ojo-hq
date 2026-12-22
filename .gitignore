@@ -2,3 +2,7 @@ node_modules
 dist
 .env*
 .vercel
+strumenti/valle/f
+strumenti/valle/*.pkl
+strumenti/valle/geo.png
+__pycache__

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { db, onChange, type Row } from "../shared/db";
 import { eur, Field, go, num, Sheet, toast, today, useList } from "../shared/kit";
+import { Sentiero } from "../shared/grafici";
 import { rotta, ROTTA_DEFAULT, type RottaParams } from "../shared/rotta";
 import { EMPTY_PLAN, MAX_PLAN_BYTES, parsePlan, safePlan, type PlanData } from "./piano";
 
@@ -96,13 +97,13 @@ const LIGHT = {
 
 export function RottaCard() {
   const { p, recurring, r } = useRotta();
-  const pct = Math.min(100, Math.round((recurring / Math.max(1, r.goal.need)) * 100));
+  const quota = recurring / Math.max(1, r.goal.need);
   return (
-    <button className="card mt" style={{ width: "100%", textAlign: "left", cursor: "pointer", display: "block" }} onClick={() => go("/rotta")}>
-      <div className="flex between"><span className="t-label">Rotta verso {eur(p.target)} puliti</span><span className="dot on" style={{ background: LIGHT[r.light].c }} /></div>
-      <div className="flex between mt"><b>{eur(recurring)} al mese firmati</b><span className="small mute">servono {eur(r.goal.need)}</span></div>
-      <div className="bar mt"><i style={{ width: pct + "%" }} /></div>
-      <div className="small mute mt">{r.gap > 0 ? `Mancano ${eur(r.gap)} al mese: circa ${r.clientsMissing} ${r.clientsMissing === 1 ? "cliente" : "clienti"}.` : "Canoni sufficienti per lasciare la pizzeria."}</div>
+    <button className="card mt" style={{ cursor: "pointer" }} onClick={() => go("/rotta")}>
+      <div className="flex between"><span className="t-label">Rotta verso {eur(p.target)} puliti</span><span className="dot on" style={{ background: LIGHT[r.light].c, boxShadow: "none" }} /></div>
+      <Sentiero quota={quota} />
+      <div className="flex between" style={{ alignItems: "baseline" }}><b className="t-title">{eur(recurring)} al mese</b><span className="small mute">su {eur(r.goal.need)}</span></div>
+      <div className="small mute" style={{ marginTop: 6 }}>{r.gap > 0 ? `Mancano ${eur(r.gap)} al mese: circa ${r.clientsMissing} ${r.clientsMissing === 1 ? "cliente" : "clienti"}.` : "Canoni sufficienti per lasciare la pizzeria."}</div>
     </button>
   );
 }
@@ -124,10 +125,11 @@ export function Rotta() {
     <>
       <div className="top"><button className="btn sm" onClick={() => go("/")}>‹ Oggi</button><button className="btn sm" onClick={() => setEdit(true)}>Numeri</button></div>
       <div className="brand">Rotta</div>
-      <div className="card hl mt" style={{ borderColor: L.c }}>
-        <div className="t-label">Traguardo: {goalLabel}</div>
-        <div className="t-hero" style={{ fontSize: 30, margin: "8px 0", color: L.c }}>{L.t}</div>
-        <div className="small mute">{L.s}</div>
+      <div className="card hl" style={{ marginTop: 18 }}>
+        <div className="t-hero" style={{ fontSize: 46, color: L.c }}>{L.t}</div>
+        <div className="small mute" style={{ marginTop: 10 }}>{L.s}</div>
+        <Sentiero quota={recurring / Math.max(1, r.goal.need)} />
+        <div className="small mute">Traguardo: {goalLabel}.</div>
       </div>
       <div className="grid2 mt">
         <div className="card stat"><span className="t-label">Canoni firmati</span><b className="venom">{eur(recurring)}</b></div>

@@ -3,6 +3,7 @@ import { currentRole, db, DEMO, supabase, type Row } from "../shared/db";
 import {
   DemoBanner, enablePush, faceId, FaceIdGate, fmtDay, go, icons, Login, Sheet, Tabs, toast, Toaster, today, useList, useRoute, useSession, Vote, ExtLink, handle,
 } from "../shared/kit";
+import { Quadrante } from "../shared/grafici";
 
 export const NICHES: Record<string, string> = {
   meme_magliette: "Di moda adesso",
@@ -10,6 +11,8 @@ export const NICHES: Record<string, string> = {
   attivita_locali: "Attività locali",
   marketing: "Marketing e strategie",
 };
+
+const REGIONI: Record<string, string> = { IT: "in Italia", US: "negli Stati Uniti", GLOBAL: "nel mondo" };
 
 export default function App() {
   const session = useSession();
@@ -57,15 +60,24 @@ function Today() {
   return (
     <>
       <div className="top"><div className="brand">RADAR<i>.</i></div><span className="small mute">{rep ? fmtDay(rep.date) : ""}</span></div>
+      <div className="griglia">
+      <div>
+      {trends.length > 0 && (
+        <>
+          <Quadrante segnali={(trends as Row[]).map((t) => ({ id: String(t.id), nome: t.title, calore: Number(t.heat), gruppo: t.niche }))} gruppi={Object.entries(NICHES)} acceso={niche} onApri={(id) => setSel((trends as Row[]).find((t) => String(t.id) === id) ?? null)} />
+          <p className="small mute" style={{ textAlign: "center", margin: "14px 0 26px" }}>Più è vicino al centro, più è caldo. Tocca un punto.</p>
+        </>
+      )}
       {rep ? (
         <div className="card hl">
-          <div className="t-label">Report del giorno</div>
-          <div className="t-title" style={{ fontSize: 22, margin: "8px 0" }}>{rep.headline}</div>
-          <div className="prose small">{rep.summary}</div>
+          <div className="t-title">{rep.headline}</div>
+          <div className="prose" style={{ marginTop: 10, color: "var(--bone2)", fontSize: 15 }}>{rep.summary}</div>
           {rep.date !== today() && <p className="small" style={{ color: "var(--amber)" }}>Il report di oggi arriva verso le 13.</p>}
           <Giro primo={false} />
         </div>
-      ) : <div className="card"><p className="mute">Il report arriva da solo ogni giorno verso le 13. Il primo puoi farlo partire subito.</p><Giro primo /></div>}
+      ) : <div className="card hl"><div className="t-title">Ancora nessun report</div><p className="mute">Arriva da solo ogni giorno verso le 13. Il primo puoi farlo partire subito.</p><Giro primo /></div>}
+      </div>
+      <div>
       <div className="t-h2">Cosa sale</div>
       <div className="chips" style={{ marginBottom: 12 }}>
         <button className={"chip" + (niche === "tutte" ? " on" : "")} onClick={() => setNiche("tutte")}>Tutte</button>
@@ -73,16 +85,17 @@ function Today() {
       </div>
       <div className="rows">
         {list.length ? list.map((t) => (
-          <button className="row" key={t.id} onClick={() => setSel(t)} style={{ flexDirection: "column", alignItems: "stretch", gap: 8 }}>
-            <div className="flex between"><span className="title" style={{ whiteSpace: "normal" }}>{t.title}</span><b className="venom">{t.heat}</b></div>
-            <div className="heat" style={{ width: t.heat + "%" }} />
-            <div className="sub">{NICHES[t.niche]} · {t.region}</div>
+          <button className="row" key={t.id} onClick={() => setSel(t)}>
+            <span className="calore">{t.heat}</span>
+            <div className="grow"><div className="title" style={{ whiteSpace: "normal", lineHeight: 1.25 }}>{t.title}</div><div className="heat" style={{ width: t.heat + "%" }} /><div className="sub" style={{ marginTop: 7 }}>{NICHES[t.niche]}{REGIONI[t.region] ? ", " + REGIONI[t.region] : ""}</div></div>
           </button>
         )) : <div className="empty">Nessun trend per questa nicchia.</div>}
       </div>
+      </div>
+      </div>
       {sel && (
         <Sheet title={sel.title} onClose={() => setSel(null)}>
-          <span className="pill v">{NICHES[sel.niche]} · calore {sel.heat}</span>
+          <div className="flex" style={{ gap: 14 }}><span className="calore" style={{ width: "auto", fontSize: 52 }}>{sel.heat}</span><div className="grow"><div className="small mute">{NICHES[sel.niche]}{REGIONI[sel.region] ? ", " + REGIONI[sel.region] : ""}</div><div className="heat" style={{ width: sel.heat + "%", marginTop: 6 }} /></div></div>
           {sel.why && <><div className="t-label mt">Perché sale</div><p className="prose">{sel.why}</p></>}
           {sel.how_to_use && <><div className="t-label">Come usarlo</div><p className="prose">{sel.how_to_use}</p></>}
           {(sel.links ?? []).length > 0 && <><div className="t-label">Fonti</div>{sel.links.map((l: any, i: number) => <p key={i} className="small"><ExtLink url={l?.url ?? l}>{String(l?.title ?? l?.url ?? l)}</ExtLink></p>)}</>}
@@ -118,9 +131,9 @@ function Ideas() {
         <div className="card idea" key={i.id}>
           <button className="row" style={{ padding: 0, border: 0 }} onClick={() => setSel(i)}>
             <div className="grow">
-              <span className="pill v">{i.for_whom ?? "Per te"}</span> <span className="small mute">{fmtDay(i.date)} · {i.format}</span>
-              <div className="title mt" style={{ whiteSpace: "normal" }}>{i.title}</div>
-              {i.hook && <div className="sub" style={{ whiteSpace: "normal" }}>«{i.hook}»</div>}
+              <span className="pill v">{i.for_whom ?? "Per te"}</span> <span className="small mute" style={{ marginLeft: 6 }}>{[fmtDay(i.date), i.format].filter(Boolean).join(", ")}</span>
+              <div className="t-title" style={{ marginTop: 12 }}>{i.title}</div>
+              {i.hook && <div className="sub" style={{ whiteSpace: "normal", fontSize: 15, marginTop: 7 }}>«{i.hook}»</div>}
             </div>
           </button>
           <div className="flex between mt">
@@ -151,10 +164,10 @@ function Lessons() {
       {(rows as Row[]).map((l) => (
         <div className="card" key={l.id}>
           <div className="small mute">{fmtDay(l.date)}</div>
-          <div className="t-title" style={{ fontSize: 19, margin: "6px 0" }}>{l.title}</div>
+          <div className="t-title" style={{ margin: "6px 0 0" }}>{l.title}</div>
           <p className="prose">{l.body}</p>
           {l.method_update && (
-            <div className="card" style={{ background: "var(--bg)" }}>
+            <div className="card" style={{ background: "var(--s2)" }}>
               <div className="t-label">Proposta per i tuoi metodi</div>
               <p className="prose small">{l.method_update}</p>
               {l.method_status === "proposto" ? (
@@ -182,8 +195,8 @@ function Alerts() {
       {rows.length === 0 && <div className="rows"><div className="empty">Tutto tranquillo.</div></div>}
       {(rows as Row[]).map((a) => (
         <div className={"card" + (!a.seen ? " hl" : "")} key={a.id}>
-          <div className="small mute">{new Date(a.created_at).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}{a.niche ? " · " + NICHES[a.niche] : ""}</div>
-          <div style={{ fontWeight: 600, margin: "6px 0" }}>{a.title}</div>
+          <div className="small mute">{new Date(a.created_at).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}{a.niche ? ", " + NICHES[a.niche] : ""}</div>
+          <div className="t-title" style={{ margin: "6px 0 8px" }}>{a.title}</div>
           {a.body && <p className="prose small" style={{ margin: 0 }}>{a.body}</p>}
           {(a.links ?? []).map((l: any, i: number) => <p key={i} className="small"><ExtLink url={l?.url ?? l}>{String(l?.title ?? l?.url ?? l)}</ExtLink></p>)}
         </div>
@@ -203,7 +216,7 @@ function Sources() {
       <div className="card">
         <div className="t-label">Dove guarda RADAR</div>
         <p className="small">Google Trends (Italia e mondo), Reddit e la ricerca web di Claude; YouTube Shorts, TikTok e Instagram quando aggiungi le loro chiavi. Studia 4 nicchie e i numeri dei tuoi post.</p>
-        {rep && <p className="small mute">Ultimo report: {fmtDay(rep.date)}{rep.cost_eur != null ? ` · costo ${Number(rep.cost_eur).toFixed(2).replace(".", ",")} €` : ""}</p>}
+        {rep && <p className="small mute">Ultimo report: {fmtDay(rep.date)}{rep.cost_eur != null ? `, costo ${Number(rep.cost_eur).toFixed(2).replace(".", ",")} €` : ""}</p>}
         {rep && rep.sources?.length > 0 && <p className="small mute">Fonti usate: {rep.sources.join(", ")}</p>}
       </div>
       <Numeri />
@@ -211,7 +224,7 @@ function Sources() {
       <div className="rows">
         {acc.length ? (acc as Row[]).map((a) => (
           <a key={a.id} className="row" href={a.platform === "instagram" ? `https://instagram.com/${handle(a.handle)}` : a.platform === "tiktok" ? `https://tiktok.com/@${handle(a.handle)}` : a.platform === "youtube" ? `https://youtube.com/@${handle(a.handle)}` : "#"} target="_blank" rel="noopener noreferrer">
-            <div className="grow"><div className="title">{a.handle}</div><div className="sub">{[a.platform, a.niche && NICHES[a.niche], a.why].filter(Boolean).join(" · ")}</div></div>
+            <div className="grow"><div className="title">{a.handle}</div><div className="sub">{[a.platform, a.niche && NICHES[a.niche], a.why].filter(Boolean).join(", ")}</div></div>
           </a>
         )) : <div className="empty">Li trova RADAR da solo, report dopo report.</div>}
       </div>

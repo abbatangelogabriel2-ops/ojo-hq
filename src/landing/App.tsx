@@ -1,18 +1,16 @@
 // Pagina pubblica da mettere in bio: una domanda («Che cosa ti serve?») e le risposte da toccare.
 // Manda la richiesta al server; in REGIA arriva come «nuova». Un appuntamento esiste solo dopo la conferma di Gabriel.
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type MutableRefObject, type ReactNode, useEffect, useRef, useState } from "react";
 import { FINE_FASCIA, leggiContatto } from "../../api/_contatto";
-import { valle } from "./valle";
+import { type Comandi, scena } from "./scena";
 
 type Prodotto = { id: string; nome: string; descr: string };
 type Cfg = { attiva: boolean; sottotitolo: string; prodotti: Prodotto[]; chiamate: boolean; instagram: string; titolare: string; email: string };
 type Fascia = { giorno: string; fascia: string };
 type Errore = { testo: string; campo?: string };
-const FASCE: [string, string][] = [["mattina", "Mattina 9–12"], ["pranzo", "Pranzo 12–14"], ["pomeriggio", "Pomeriggio 14–18"], ["sera", "Sera 18–21"]];
+const FASCE: [string, string, string][] = [["mattina", "Mattina", "9–12"], ["pranzo", "Pranzo", "12–14"], ["pomeriggio", "Pomeriggio", "14–18"], ["sera", "Sera", "18–21"]];
 const p2 = (n: number) => String(n).padStart(2, "0");
 const day = (plus: number) => { const d = new Date(); d.setDate(d.getDate() + plus); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
-// La foto in testa alla pagina: si accende quando il file io.webp è in public/ (VITE_FOTO=1 nella build).
-const FOTO = import.meta.env.VITE_FOTO === "1";
 const BOZZA = "richiesta-bozza", BOZZA_GIORNI = 7;
 // La pagina si vede subito, senza aspettare il server: questi sono i testi di partenza, uguali a quelli di api/richiesta.ts.
 const PARTENZA: Cfg = { attiva: true, sottotitolo: "", chiamate: true, instagram: "gab.riel.it", titolare: "Gabriel", email: "",
@@ -30,17 +28,50 @@ const BUDGET = ["", "Meno di 500 €", "500–1.000 €", "1.000–2.000 €", "
 const passata = (giorno: string, fascia: string) => giorno === day(0) && new Date().getHours() >= (FINE_FASCIA[fascia] ?? 24);
 const SUB = "Video, spot e agenti AI per le attività della Valtellina. Dimmi che cosa ti serve: ti rispondo io.";
 
-// Le curve di livello dietro a una sezione (chiara o scura).
-function Valle({ dark = false }: { dark?: boolean }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => (ref.current ? valle(ref.current, dark) : undefined), [dark]);
-  return <div className="lp4-valle" ref={ref} aria-hidden="true"><canvas /></div>;
+/** La valle dietro a tutta la pagina: l'immagine ferma si vede subito, poi la scheda grafica la rende viva (scena.ts). */
+function Valle({ cmd }: { cmd: MutableRefObject<Comandi | null> }) {
+  const qui = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const pagina = qui.current?.closest<HTMLElement>(".lp4");
+    if (!pagina) return;
+    const s = scena(pagina); cmd.current = s;
+    return () => { cmd.current = null; s.fine(); };
+  }, []);
+  return (
+    <>
+      <div className="lp4-scena" ref={qui} aria-hidden="true">
+        <picture><source media="(min-aspect-ratio: 105/100)" srcSet="/valle/giorno-pc.webp" /><img src="/valle/giorno-tel.webp" alt="" decoding="async" /></picture>
+        <canvas />
+      </div>
+      <div className="lp4-segni" aria-hidden="true">
+        {["Tirano", "Sondrio", "Bormio", "Morbegno", "Teglio"].map((l) => <span key={l} data-luogo={l} className={l === "Tirano" ? "qui" : undefined}><i /><b>{l === "Tirano" ? "Tirano, sono qui" : l}</b></span>)}
+      </div>
+    </>
+  );
 }
-const COSE = ["Video per i social", "Spot", "Agenti AI", "Caroselli", "Videoclip"];
-const PAESI = ["Tirano", "Sondrio", "Bormio", "Morbegno", "Livigno", "Chiavenna", "Teglio"];
-const Nastro = ({ voci, cls }: { voci: string[]; cls: string }) => (
-  <div className={"lp4-mq " + cls}><div>{[0, 1].map((k) => <span key={k}>{voci.map((v) => <i key={v}>{v}</i>)}</span>)}</div></div>
-);
+/** Poche risposte da toccare: più veloce di un menu a tendina, soprattutto con il pollice. */
+function Tocca({ nome, voci, valore, onScegli, spenta, ...resto }: { nome: string; voci: [string, string, string?][]; valore: string; onScegli: (v: string) => void; spenta?: (v: string) => boolean; id?: string; className?: string; "aria-invalid"?: boolean; "aria-describedby"?: string }) {
+  return (
+    <div {...resto} className={"lp-tocca " + (resto.className ?? "")} role="group" aria-label={nome} tabIndex={-1}>
+      {voci.map(([v, a, b]) => <button key={v} type="button" aria-pressed={v === valore} disabled={spenta?.(v)} onClick={() => onScegli(v)}><b>{a}</b>{b && <span>{b}</span>}</button>)}
+    </div>
+  );
+}
+const giornoCorto = (g: string) => new Date(g + "T12:00:00").toLocaleDateString("it-IT", { weekday: "short" });
+/** Il giorno e l'ora della chiamata: i prossimi sette giorni si toccano, per gli altri c'è il calendario del telefono. */
+function Quando({ n, x, onCambia, segno }: { n: number; x: Fascia; onCambia: (x: Fascia) => void; segno: Record<string, unknown> }) {
+  const oggi = FASCE.some(([v]) => !passata(day(0), v)) ? 0 : 1, vicini = Array.from({ length: 7 }, (_, i) => day(i + oggi));
+  const [altro, setAltro] = useState(false);
+  const fuori = !vicini.includes(x.giorno), scegli = (giorno: string) => onCambia({ giorno, fascia: passata(giorno, x.fascia) ? FASCE.find(([v]) => !passata(giorno, v))?.[0] ?? x.fascia : x.fascia });
+  return (
+    <div className="lp-quando">
+      <Tocca {...segno} className="giorni" nome={"Giorno, proposta " + n} valore={altro || fuori ? "altro" : x.giorno} onScegli={(v) => { setAltro(v === "altro"); if (v !== "altro") scegli(v); }}
+        voci={[...vicini.map((g): [string, string, string] => [g, String(Number(g.slice(8))), giornoCorto(g)]), ["altro", "Altro", "giorno"]]} />
+      {(altro || fuori) && <input className="input" type="date" min={day(0)} max={day(60)} value={x.giorno} aria-label={"Data, proposta " + n} onChange={(e) => scegli(e.target.value)} />}
+      <Tocca className="ore" nome={"Orario, proposta " + n} valore={x.fascia} onScegli={(fascia) => onCambia({ ...x, fascia })} spenta={(v) => passata(x.giorno, v)} voci={FASCE} />
+    </div>
+  );
+}
 
 export default function App() {
   const [cfg, setCfg] = useState<Cfg>(PARTENZA);
@@ -62,6 +93,7 @@ export default function App() {
   const t0 = useRef(Date.now());
   const modulo = useRef<HTMLElement>(null);
   const [inModulo, setInModulo] = useState(false);
+  const luce = useRef<Comandi | null>(null);
 
   // La bozza resta su questo telefono: se la pagina si ricarica (succede spesso dentro Instagram) non si perde quello che si è scritto.
   useEffect(() => {
@@ -101,7 +133,10 @@ export default function App() {
     }).catch(locale);
   }, []);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
-  const tocca = (id: string) => setScelti((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const tocca = (id: string) => { if (!scelti.includes(id)) luce.current?.lampo(); setScelti((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id])); };
+
+  // Dopo l'invio la pagina è più corta: si torna in cima quando la schermata nuova c'è già, e subito (uno scorrimento lento si fermerebbe a metà).
+  useEffect(() => { if (stato === "ok" || stato === "copiato") window.scrollTo({ top: 0, behavior: "instant" }); }, [stato]);
 
   /** Ferma l'invio, dice che cosa manca e porta il dito sul campo giusto. */
   const manca = (testo: string, campo?: string) => {
@@ -113,7 +148,7 @@ export default function App() {
   const suInstagram = async () => {
     const nomi = cfg.prodotti.filter((p) => scelti.includes(p.id)).map((p) => p.nome);
     const t = ["Ciao Gabriel, sono " + f.nome.trim() + (f.attivita.trim() ? " (" + f.attivita.trim() + ")" : "") + ".", nomi.length ? "Mi serve: " + nomi.join(", ") + "." : "", budget ? "Budget indicativo: " + budget + "." : "", f.messaggio.trim(), eTel ? "Il mio numero: " + f.contatto.trim() : ""].filter(Boolean).join("\n");
-    setErrore(null); setTesto(t); setCopiato(await copia(t)); setStato("copiato"); window.scrollTo(0, 0);
+    setErrore(null); setTesto(t); setCopiato(await copia(t)); setStato("copiato");
   };
 
   const invia = async () => {
@@ -134,7 +169,7 @@ export default function App() {
       const r = await fetch("/api/richiesta", { method: "POST", headers: { "content-type": "application/json" }, signal: tempo(20000),
         body: JSON.stringify({ nome: f.nome, attivita: f.attivita, contatto: f.contatto, vuoto: f.vuoto, messaggio: ((budget ? "Budget indicativo: " + budget + ".\n" : "") + f.messaggio).slice(0, 1500), prodotti: scelti, chiamata: orari.length > 0, fasce: orari, consenso: true, ms: Date.now() - t0.current }) });
       const j = await r.json().catch(() => ({}));
-      if (r.ok && j.ok) { setStato("ok"); window.scrollTo(0, 0); return; }
+      if (r.ok && j.ok) { setStato("ok"); setTimeout(() => luce.current?.lampo(), 500); return; }
       perche = typeof j.errore === "string" && r.status < 500 ? j.errore : "Il modulo in questo momento non risponde.";
       setRiserva(r.status >= 429);
     } catch { setRiserva(true); }
@@ -145,28 +180,30 @@ export default function App() {
   // L'errore si legge sotto il campo che lo riguarda; quelli generali sotto il pulsante di invio.
   const avviso = (campo?: string) => (errore && errore.campo === campo ? <p className="lp-err" id={campo ? "e-" + campo : undefined} role="alert">{errore.testo}</p> : null);
   const segno = (campo: string) => ({ id: "c-" + campo, "aria-invalid": errore?.campo === campo || undefined, "aria-describedby": errore?.campo === campo ? "e-" + campo : undefined });
-  // La testa: carta chiara, curve di livello, la domanda grande. Il venom è l'evidenziatore.
+  // La testa: la domanda grande sulla carta, e la valle vera dietro. Il venom è l'evidenziatore.
   const testa = (stato: [string, boolean], a: string, b: string | undefined, sotto: ReactNode) => (
-    <section className={"lp4-hero" + (FOTO ? " con-foto" : "")}>
-      <Valle />
-      <div className="lp4-pin" aria-hidden="true"><i /><span>Tirano</span></div>
-      {FOTO && <img className="lp4-me" src="./io.webp" alt="Gabriel" width={832} height={1248} decoding="async" />}
-      <header className="lp4-top">
-        <span className="lp4-mark" aria-label="Gabriel">G<i /></span>
-        <a className="lp4-ig" href={"https://instagram.com/" + ig} rel="noopener noreferrer">@{ig}</a>
-      </header>
-      <div className="lp4-leg"><span>46°13′N 10°10′E</span><span><i className={"dot" + (stato[1] ? " on" : "")} aria-hidden="true" />{stato[0]}</span></div>
-      <div className="lp4-body">
-        <h1 className="lp4-h">{b ? <><span className="s">{a}</span> <span className="g"><mark>{b}</mark></span></> : <span className="g"><mark>{a}</mark></span>}</h1>
-        {sotto}
-      </div>
-    </section>
+    <>
+      <Valle cmd={luce} />
+      <section className="lp4-hero">
+        <header className="lp4-top">
+          <span className="lp4-mark" role="img" aria-label="Gabriel">G<i /></span>
+          <a className="lp4-ig" href={"https://instagram.com/" + ig} rel="noopener noreferrer">@{ig}</a>
+        </header>
+        <div className="lp4-body">
+          <h1 className="lp4-h">{b ? <><span className="s">{a}</span> <span className="g"><mark>{b}</mark></span></> : <span className="g"><mark>{a}</mark></span>}</h1>
+          <div className="lp4-lato">
+            {sotto}
+            <p className="lp4-leg"><i className={"dot" + (stato[1] ? " on" : "")} aria-hidden="true" />{stato[0]}</p>
+          </div>
+        </div>
+      </section>
+    </>
   );
   const piede = (
     <footer className="lp4-foot">
       <div className="lp4-word" aria-hidden="true"><span>Gab</span><b>riel</b></div>
       <p>Video, spot e agenti AI. Tirano, Valtellina. <a href={"https://instagram.com/" + ig} rel="noopener noreferrer">@{ig}</a></p>
-      {!diretto && <p className="lp4-legal">{cfg.titolare}</p>}
+      <p className="lp4-legal">{!diretto && <>{cfg.titolare}. </>}Il rilievo è quello vero della valle: dati Copernicus EU-DEM e USGS SRTM.</p>
     </footer>
   );
   if (stato === "copiato") return (
@@ -199,7 +236,6 @@ export default function App() {
       </>)}
 
       <section className="lp4-dark" id="scegli">
-        <Valle dark />
         <h2 className="lp4-k">Tocca quello che ti serve. Anche più di una.</h2>
         <div className="lp-opts">
           {cfg.prodotti.map((p) => (
@@ -212,7 +248,6 @@ export default function App() {
         <p className="lp-note">Vuoi vedere come risponde un agente? <a href="./demo/">Prova la demo</a>.</p>
         <h2 className="lp4-k lp4-k2">Poi che cosa succede</h2>
         <ol className="lp4-steps">{PASSI.map(([a, b], i) => <li key={a}><b>{a}</b><span>{diretto && i === 1 ? "Di persona, nella chat di Instagram." : b}</span></li>)}</ol>
-        <div className="lp4-band" aria-hidden="true"><Nastro voci={COSE} cls="s" /><Nastro voci={PAESI} cls="g" /></div>
       </section>
 
       <section className="lp4-form" id="modulo" ref={modulo}>
@@ -229,22 +264,17 @@ export default function App() {
           <label className="field"><span>La tua attività (se ne hai una)</span><input className="input" maxLength={100} autoComplete="organization" value={f.attivita} onChange={set("attivita")} /></label>
           {!diretto && <label className="field"><span>Il tuo numero, oppure il tuo nome Instagram</span><input className="input" maxLength={80} type="text" autoComplete="tel" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={f.contatto} onChange={set("contatto")} {...segno("contatto")} /></label>}
           {avviso("contatto")}
-          {!diretto && <label className="field"><span>Budget indicativo (se ce l'hai già in mente)</span><select className="input" value={budget} onChange={(e) => setBudget(e.target.value)}>{BUDGET.map((b) => <option key={b} value={b}>{b || "Ne parliamo in chiamata"}</option>)}</select></label>}
+          {!diretto && <div className="field"><span>Budget indicativo (se ce l'hai già in mente)</span><Tocca className="budget" nome="Budget indicativo" valore={budget} onScegli={setBudget} voci={BUDGET.map((b): [string, string] => [b, b || "Ne parliamo in chiamata"])} /></div>}
           <div className="lp-trap" aria-hidden="true"><label>Lascia vuoto<input name="lascia-vuoto" tabIndex={-1} autoComplete="off" value={f.vuoto} onChange={set("vuoto")} /></label></div>
 
           {cfg.chiamate && !diretto && !eIg && (
             <>
               <h2 className="lp-q">Quando posso chiamarti?</h2>
               <p className="lp-hint">Prima una chiamata breve per capire il progetto, poi ci vediamo dal vivo. L'orario vale quando te lo confermo io.</p>
-              <div style={{ marginTop: 14 }}>
+              <div>
                 {fasce.map((x, i) => (
                   <div key={i}>
-                    <div className="lp-slot">
-                      <input className="input" type="date" min={day(0)} max={day(60)} value={x.giorno} aria-label={"Giorno, proposta " + (i + 1)} onChange={(e) => setFasce(fasce.map((y, k) => (k === i ? { ...y, giorno: e.target.value } : y)))} {...segno("giorno-" + (i + 1))} />
-                      <select className="input" value={x.fascia} aria-label={"Orario, proposta " + (i + 1)} onChange={(e) => setFasce(fasce.map((y, k) => (k === i ? { ...y, fascia: e.target.value } : y)))}>
-                        {FASCE.map(([v, l]) => <option key={v} value={v} disabled={passata(x.giorno, v)}>{l}</option>)}
-                      </select>
-                    </div>
+                    <Quando n={i + 1} x={x} onCambia={(y) => { setFasce(fasce.map((z, k) => (k === i ? y : z))); if (errore?.campo === "giorno-" + (i + 1)) setErrore(null); }} segno={segno("giorno-" + (i + 1))} />
                     {avviso("giorno-" + (i + 1))}
                   </div>
                 ))}

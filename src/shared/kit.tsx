@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { db, DEMO, onChange, supabase, type ListOpts, type Row } from "./db";
 
 // ───── formati ─────
@@ -40,6 +40,8 @@ export function useRoute() {
   useEffect(() => {
     const f = () => { setR(read()); window.scrollTo(0, 0); };
     addEventListener("hashchange", f);
+    // Su un telefono lento l'indirizzo può cambiare prima che l'ascoltatore sia pronto: si rilegge, altrimenti la schermata resta vuota.
+    setR(read());
     return () => removeEventListener("hashchange", f);
   }, []);
   return r;
@@ -78,12 +80,18 @@ export function useList<T = Row>(table: string, opts: ListOpts = {}) {
 
 // ───── pezzi di interfaccia ─────
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  // L'ascolto parte una volta sola: se si riattaccasse a ogni ridisegno, il cambio di pagina lo salterebbe.
+  const chiudi = useRef(onClose);
+  chiudi.current = onClose;
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") chiudi.current(); };
+    // Con il tasto o il gesto "indietro" del telefono si cambia pagina: la scheda aperta si chiude, non resta sopra all'altra pagina.
+    const h = () => chiudi.current();
     addEventListener("keydown", k);
+    addEventListener("hashchange", h);
     document.body.style.overflow = "hidden";
-    return () => { removeEventListener("keydown", k); document.body.style.overflow = ""; };
-  }, [onClose]);
+    return () => { removeEventListener("keydown", k); removeEventListener("hashchange", h); document.body.style.overflow = ""; };
+  }, []);
   return (
     <div className="sheet-bg" onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
@@ -113,23 +121,36 @@ export function Toaster() {
   return msg ? <div className="toast" role="status">{msg}</div> : null;
 }
 
-export function Tabs({ items, active }: { items: { to: string; label: string; icon: ReactNode }[]; active: string }) {
+/** La barra in basso (sul computer sta a sinistra). «prima» e «dopo» sono pulsanti che le stanno accanto, così niente copre più la pagina. */
+export function Tabs({ items, active, prima, dopo }: { items: { to: string; label: string; icon: ReactNode }[]; active: string; prima?: ReactNode; dopo?: ReactNode }) {
   return (
     <div className="tabs">
-      <nav>
+      {prima}
+      <nav aria-label="Sezioni">
         {items.map((t) => (
-          <a key={t.to} href={"#" + t.to} className={active === t.to ? "on" : ""}>
+          <a key={t.to} href={"#" + t.to} className={active === t.to ? "on" : ""} aria-current={active === t.to ? "page" : undefined}>
             {t.icon}
-            {t.label}
+            <span>{t.label}</span>
           </a>
         ))}
       </nav>
+      {dopo}
     </div>
   );
 }
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="field"><span>{label}</span>{children}</label>;
+}
+/** Come Field, ma per un gruppo di pulsanti: con un'etichetta vera, toccare il titolo o lo spazio tra i pulsanti premeva il primo da solo. */
+export function Gruppo({ label, children }: { label: string; children: ReactNode }) {
+  return <div className="field" role="group" aria-label={label}><span>{label}</span>{children}</div>;
+}
+
+/** Una riga di menu: icona, nome, freccia. */
+export function Voce({ icona, nome, sotto, onClick, href, segno }: { icona: ReactNode; nome: ReactNode; sotto?: ReactNode; onClick?: () => void; href?: string; segno?: ReactNode }) {
+  const dentro = <><span className="ico">{icona}</span><span className="grow"><span className="title">{nome}</span>{sotto && <span className="sub">{sotto}</span>}</span>{segno}<span className="freccia">{icons.avanti}</span></>;
+  return href ? <a className="row voce-menu" href={href}>{dentro}</a> : <button type="button" className="row voce-menu" onClick={onClick}>{dentro}</button>;
 }
 
 export function Seg<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
@@ -144,16 +165,16 @@ export function Seg<T extends string>({ value, options, onChange }: { value: T; 
 
 export function Vote({ value, onVote }: { value?: number | null; onVote: (v: number | null) => void }) {
   return (
-    <span className="flex">
-      <button className={"btn sm" + (value === 1 ? " primary" : "")} onClick={() => onVote(value === 1 ? null : 1)} aria-label="Mi piace">👍</button>
-      <button className={"btn sm" + (value === -1 ? " danger" : "")} onClick={() => onVote(value === -1 ? null : -1)} aria-label="Non mi piace">👎</button>
+    <span className="flex voti">
+      <button className={"btn sm" + (value === 1 ? " primary" : "")} onClick={() => onVote(value === 1 ? null : 1)} aria-label="Mi piace" aria-pressed={value === 1}>{icons.su}</button>
+      <button className={"btn sm" + (value === -1 ? " danger" : "")} onClick={() => onVote(value === -1 ? null : -1)} aria-label="Non mi piace" aria-pressed={value === -1}>{icons.giu}</button>
     </span>
   );
 }
 
 // ───── icone (tratto semplice) ─────
 const I = (d: string) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 );
 export const icons = {
   home: I("M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"),
@@ -162,6 +183,26 @@ export const icons = {
   cal: I("M4 5h16v16H4zM4 10h16M9 3v4M15 3v4"),
   tasks: I("M9 6h12M9 12h12M9 18h12M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"),
   more: I("M5 12h.01M12 12h.01M19 12h.01"),
+  inbox: I("M4 13l2.5-8h11L20 13v6H4zM4 13h5l1 2h4l1-2h5"),
+  play: I("M4 5h16v14H4zM10 9l5 3-5 3z"),
+  registro: I("M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"),
+  squadra: I("M11 4l1.8 4.7L17.5 10.5l-4.7 1.8L11 17l-1.8-4.7L4.5 10.5l4.7-1.8zM18 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"),
+  chat: I("M4 5h16v11H9l-5 4zM8.5 10.5h7"),
+  rotta: I("M3 20l6-10 4 6 2.5-3.5L21 20zM9 10V3l5 2-5 2"),
+  piano: I("M4 5h16v16H4zM4 10h16M9 3v4M15 3v4M9 15.5l2 2 4-4"),
+  prezzi: I("M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01"),
+  numeri: I("M5 20v-9M12 20V4M19 20v-6"),
+  mira: I("M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8M12 12h.01"),
+  crediti: I("M13 3L5 14h6l-1 7 8-11h-6z"),
+  fattura: I("M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"),
+  stato: I("M3 12h4l3-8 4 16 3-8h4"),
+  voce: I("M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3M6 11a6 6 0 0 0 12 0M12 17v4"),
+  piu: I("M12 5v14M5 12h14"),
+  avanti: I("M9 6l6 6-6 6"),
+  entrata: I("M12 19V6M6 11.5L12 5.5l6 6"),
+  spesa: I("M12 5v13M6 12.5l6 6 6-6"),
+  su: I("M7 11v9H4v-9zM7 11l4-8a2.4 2.4 0 0 1 2.4 2.4V9H19a2 2 0 0 1 2 2.3l-1 7a2 2 0 0 1-2 1.7H7"),
+  giu: I("M17 13V4h3v9zM17 13l-4 8a2.4 2.4 0 0 1-2.4-2.4V15H5a2 2 0 0 1-2-2.3l1-7A2 2 0 0 1 6 4h11"),
   radar: I("M12 12l7-7M21 12a9 9 0 1 1-9-9M17 12a5 5 0 1 1-5-5M12 12h.01"),
   bulb: I("M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2"),
   book: I("M4 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-5a3 3 0 0 0-3 3"),
@@ -200,7 +241,7 @@ export function Login({ app }: { app: string }) {
     else setSent(true);
   };
   return (
-    <div className="login">
+    <div className="login valle">
       <form onSubmit={async (e) => {
         e.preventDefault();
         if (!pw) { sendLink(); return; }
@@ -209,7 +250,7 @@ export function Login({ app }: { app: string }) {
         setBusy(false);
         if (error) setErr("Email o password sbagliate.");
       }}>
-        <div className="brand" style={{ fontSize: 44, marginBottom: 24 }}>{app}<i>.</i></div>
+        <div className="brand">{app}<i>.</i></div>
         {sent ? (
           <p>Ti ho mandato un link a <b>{email}</b>. Aprilo da questo telefono e sei dentro.</p>
         ) : (
@@ -278,11 +319,8 @@ export function FaceIdGate({ children }: { children: ReactNode }) {
     <>
       {children}
       {locked && (
-        <div className="lock">
-          <div>
-            <div className="t-hero" style={{ marginBottom: 18 }}>🔒</div>
-            <button className="btn primary" onClick={unlock}>Sblocca con Face ID</button>
-          </div>
+        <div className="lock valle">
+          <button className="btn primary block" onClick={unlock}>Sblocca con Face ID</button>
         </div>
       )}
     </>

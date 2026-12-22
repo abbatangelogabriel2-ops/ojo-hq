@@ -1,0 +1,193 @@
+/* La pagina dei clienti, «Che cosa ti serve?». Un'idea sola: la valle vera, di carta.
+   Sta ferma dietro a tutto (scena.ts). In testa è giorno; la sezione delle risposte è un foglio di notte che le sale sopra e lascia accesa solo l'Adda;
+   il modulo è un foglio pulito, senza niente dietro; in fondo torna la notte, con il nome.
+   Il venom è luce: il fiume, l'evidenziatore sotto la parola che conta, il pulsante, ciò che si sceglie. Niente altro è verde.
+   Due caratteri: il serif per la voce, il grottesco pesante per il fatto. */
+html:has(.lp4) { background: var(--paper); scroll-behavior: smooth; }
+body:has(.lp4)::before { display: none; }
+.lp4 { position: relative; isolation: isolate; background: var(--paper); color: var(--ink); --notte: #191B15; --soft: #AEB4A6; --ink3: #454B40; --rule: rgba(236, 233, 225, .16); --lato: max(20px, calc((100vw - 560px) / 2)); }
+
+/* ── la scena ── */
+.lp4-scena { position: fixed; inset: 0 0 auto 0; height: 100vh; height: 100lvh; z-index: 0; overflow: hidden; pointer-events: none; }
+.lp4-scena img { position: absolute; left: 50%; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 6%; transform: translateX(-50%) scale(1.05); transform-origin: 62% 0; }
+.lp4-scena canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .7s ease; }
+.gl .lp4-scena canvas { opacity: 1; }
+/* I nomi dei paesi, al loro posto vero. Spariscono dove arriva la notte. */
+.lp4-segni { position: fixed; inset: 0 0 auto 0; height: 100vh; height: 100lvh; z-index: 1; overflow: hidden; pointer-events: none; clip-path: inset(0 0 var(--confine, 0px) 0); }
+.lp4-segni > span { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .3s ease; white-space: nowrap; font-size: 12.5px; font-weight: 600; letter-spacing: -.01em; }
+.lp4-segni i { position: absolute; left: -3.5px; top: -3.5px; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--paper); }
+.lp4-segni b { position: absolute; left: 11px; top: -11px; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: rgba(241, 238, 230, .84); }
+.lp4-segni .qui i { left: -8px; top: -8px; width: 16px; height: 16px; background: var(--ink); border: 4.5px solid var(--venom); box-shadow: 0 0 0 2px var(--ink), 0 6px 14px rgba(11, 18, 9, .3); }
+.lp4-segni .qui b { left: 18px; top: -16px; padding: 6px 11px; border-radius: 9px; font-size: 13.5px; background: var(--ink); color: var(--paper); box-shadow: 0 8px 18px -8px rgba(11, 18, 9, .6); }
+.lp4-segni .sinistra b { left: auto; right: 11px; }
+.lp4-segni .qui.sinistra b { right: 18px; }
+
+/* ── la testa ── */
+.lp4-hero { position: relative; z-index: 2; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; padding: calc(var(--safe-t) + 14px) var(--lato) 62px; color-scheme: light; }
+/* Senza scheda grafica il rilievo si scioglie nella carta con una sfumatura. */
+.lp4-hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(rgba(241, 238, 230, 0) 32%, var(--paper) 56%); }
+.gl .lp4-hero::before { display: none; }
+.lp4-top { display: flex; justify-content: space-between; align-items: center; }
+.lp4-mark { position: relative; width: 48px; height: 48px; border-radius: 14px; background: var(--ink); color: var(--paper); display: grid; place-items: center; font-family: var(--serif); font-size: 32px; line-height: 1; padding-bottom: 2px; }
+.lp4-mark i { position: absolute; right: 9px; bottom: 12px; width: 6px; height: 6px; border-radius: 50%; background: var(--venom); }
+.lp4-ig { height: 48px; padding: 0 17px; display: inline-flex; align-items: center; border-radius: 14px; font-size: 14.5px; font-weight: 600; letter-spacing: -.015em; text-decoration: none; color: var(--ink); background: var(--paper); box-shadow: 0 1px 0 #fff inset, 0 10px 24px -14px rgba(11, 18, 9, .55), 0 0 0 1px rgba(11, 18, 9, .08); }
+.lp4-body { margin-top: auto; padding-top: 40px; }
+.lp4-h { margin: 0 0 22px; color: var(--ink); font-weight: 400; }
+.lp4-h span { display: block; width: fit-content; }
+.lp4-h .s { font-family: var(--serif); font-size: clamp(78px, 24.6vw, 138px); line-height: .8; letter-spacing: -.035em; }
+.lp4-h .g { font-weight: 800; font-size: clamp(54px, 17.2vw, 98px); line-height: 1; letter-spacing: -.068em; margin-top: .05em; }
+.lp4-h mark { color: inherit; padding: 0 .07em; margin: 0 -.07em; background: linear-gradient(var(--venom), var(--venom)) no-repeat 0 82% / 100% 44%; }
+.lp4-sub { font-size: 17.5px; line-height: 1.45; color: var(--ink3); max-width: 33ch; margin: 0 0 20px; }
+.lp4-go { position: relative; display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 9px 0 22px; border-radius: 18px; background: var(--venom); color: var(--ink); font-size: 17.5px; font-weight: 650; letter-spacing: -.015em; text-decoration: none; box-shadow: 0 18px 34px -20px rgba(30, 140, 10, .9), inset 0 1px 0 rgba(255, 255, 255, .55); transition: transform .15s ease; }
+.lp4-go:active { transform: scale(.985); }
+.lp4-go i { width: 46px; height: 46px; border-radius: 12px; background: var(--ink); display: grid; place-items: center; }
+.lp4-go i::before { content: ""; width: 10px; height: 10px; margin-top: -5px; border-right: 2.5px solid var(--venom); border-bottom: 2.5px solid var(--venom); transform: rotate(45deg); }
+.lp4-leg { display: flex; align-items: center; gap: 11px; margin: 16px 0 0 4px; font-size: 14.5px; font-weight: 500; color: var(--ink3); }
+.lp4-leg .dot { background: rgba(11, 18, 9, .28); box-shadow: none; }
+.lp4-leg .dot.on { background: #17C400; box-shadow: 0 0 0 4px rgba(23, 196, 0, .2); animation: none; }
+
+/* ── le risposte, di notte ── */
+.lp4-dark { position: relative; z-index: 2; margin-top: -28px; padding: 40px var(--lato) 64px; border-radius: 28px 28px 0 0; background: var(--notte); color: var(--bone); color-scheme: dark; scroll-margin-top: -8px; }
+.gl .lp4-dark { background: none; }
+.lp4-k { margin: 0 0 18px; font-family: var(--serif); font-weight: 400; font-size: 31px; line-height: 1.04; letter-spacing: -.018em; color: var(--bone); }
+.lp-opts { border-top: 1px solid var(--rule); }
+.lp-opt { position: relative; display: grid; grid-template-columns: 1fr 38px; gap: 16px; align-items: center; width: 100%; padding: 21px 0; border: 0; border-bottom: 1px solid var(--rule); background: none; text-align: left; cursor: pointer; color: inherit; }
+.lp-opt b { display: block; font-size: 25px; font-weight: 600; line-height: 1.08; letter-spacing: -.04em; transition: color .2s ease; }
+.lp-opt div span { display: block; color: var(--soft); font-size: 14.5px; line-height: 1.4; margin-top: 6px; }
+.lp-box { width: 24px; height: 24px; margin-top: 1px; border: 1.5px solid var(--line2); border-radius: 8px; display: grid; place-items: center; transition: background .15s ease, border-color .15s ease; }
+.lp-opt .lp-box { order: 2; width: 38px; height: 38px; margin: 0; border-radius: 11px; border-color: rgba(236, 233, 225, .42); background: rgba(21, 23, 17, .5); }
+/* Quello che si sceglie si accende: la riga prende la luce da sinistra e la casella diventa piena. */
+.lp-opt::before { content: ""; position: absolute; inset: -1px calc(var(--lato) * -1); background: linear-gradient(90deg, rgba(57, 255, 20, .17), rgba(57, 255, 20, .02) 72%); opacity: 0; transition: opacity .3s ease; }
+.lp-opt > * { position: relative; }
+.lp-opt[aria-pressed="true"]::before { opacity: 1; }
+.lp-opt[aria-pressed="true"] b { color: var(--venom); }
+.lp-opt[aria-pressed="true"] .lp-box { background: var(--venom); border-color: var(--venom); box-shadow: 0 0 26px rgba(57, 255, 20, .45); animation: pop .28s cubic-bezier(.3, 1.6, .5, 1); }
+.lp-opt[aria-pressed="true"] .lp-box::after { content: ""; width: 14px; height: 8px; margin-top: -3px; border-left: 3px solid var(--venom-ink); border-bottom: 3px solid var(--venom-ink); transform: rotate(-45deg); }
+.lp4-dark .lp-note { color: var(--soft); margin: 20px 0 0; font-size: 14.5px; }
+.lp4-dark .lp-note a { color: var(--bone); }
+/* I tre passi sono un sentiero: una linea sola, tre tappe, l'ultima è l'arrivo. */
+.lp4-k2 { margin-top: 64px; margin-bottom: 26px; }
+.lp4-steps { list-style: none; margin: 0; padding: 0; counter-reset: p; }
+.lp4-steps li { position: relative; counter-increment: p; padding: 0 0 34px 62px; min-height: 76px; }
+.lp4-steps li::before { content: counter(p); position: absolute; left: 0; top: -4px; width: 42px; height: 42px; border-radius: 50%; border: 1.5px solid rgba(185, 255, 166, .5); background: #1B1E17; color: var(--venom-soft); display: grid; place-items: center; font-weight: 600; font-size: 17px; }
+.lp4-steps li::after { content: ""; position: absolute; left: 20px; top: 46px; bottom: 12px; border-left: 2px dashed rgba(185, 255, 166, .4); }
+.lp4-steps li:last-child { padding-bottom: 0; }
+.lp4-steps li:last-child::before { background: var(--venom); border-color: var(--venom); color: var(--venom-ink); box-shadow: 0 0 28px rgba(57, 255, 20, .45); }
+.lp4-steps li:last-child::after { display: none; }
+.lp4-steps b { display: block; font-size: 19px; font-weight: 600; letter-spacing: -.025em; line-height: 1.25; }
+.lp4-steps span { display: block; color: var(--soft); font-size: 15px; margin-top: 3px; }
+
+/* ── il modulo ── */
+.lp4-form { position: relative; z-index: 3; padding: 46px var(--lato) 68px; border-radius: 28px; background: var(--paper); color: var(--ink); color-scheme: light; counter-reset: q; scroll-margin-top: 0; }
+.lp4-scelti { margin: 0 0 34px; padding: 14px 16px; border-radius: 14px; background: #fff; font-size: 15px; line-height: 1.4; color: var(--ink3); box-shadow: 0 12px 28px -22px rgba(11, 18, 9, .7), 0 0 0 1px rgba(11, 18, 9, .06); }
+.lp4-scelti b { color: var(--ink); font-weight: 600; }
+/* Il modulo è una sequenza vera: ogni domanda ha il suo numero, così si vede quanto manca. */
+.lp-q { counter-increment: q; display: grid; grid-template-columns: 44px 1fr; column-gap: 13px; align-items: center; font-family: var(--serif); font-weight: 400; font-size: 39px; line-height: .98; letter-spacing: -.025em; margin: 58px 0 12px; }
+.lp-q:first-of-type { margin-top: 0; }
+.lp-q::before { content: counter(q); width: 44px; height: 44px; border-radius: 13px; background: var(--ink); color: var(--venom); display: grid; place-items: center; font: 600 19px/1 var(--sans); letter-spacing: 0; }
+.lp-hint { color: var(--ink3); font-size: 15.5px; line-height: 1.45; margin: 0 0 18px; }
+.lp4-form .field { margin-bottom: 20px; }
+.lp4-form .field > span { font-size: 14.5px; font-weight: 500; color: var(--ink3); margin-bottom: 8px; }
+/* I campi sono fogli bianchi appoggiati sulla carta. Mai sotto i 16px: l'iPhone ingrandisce tutta la pagina quando si toccano. */
+.lp4-form .input { background: #fff; border: 1.5px solid rgba(11, 18, 9, .16); border-radius: 14px; padding: 15px 16px; font-size: 17px; color: var(--ink); box-shadow: 0 12px 26px -24px rgba(11, 18, 9, .8); }
+.lp4-form .input:focus { border-color: var(--ink); box-shadow: 0 0 0 4px var(--venom); }
+.lp4-form textarea.input { min-height: 124px; line-height: 1.4; }
+.lp4-form input[type="date"].input { margin-bottom: 12px; min-height: 54px; -webkit-appearance: none; appearance: none; }
+.lp-tocca { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; border-radius: 16px; outline: none; }
+.lp-tocca button { flex: 1 1 auto; min-height: 50px; padding: 8px 14px; border: 1.5px solid rgba(11, 18, 9, .16); border-radius: 14px; background: #fff; color: var(--ink); cursor: pointer; line-height: 1.2; transition: background .15s ease, border-color .15s ease, transform .12s ease; }
+.lp-tocca button:active { transform: scale(.97); }
+.lp-tocca button b { display: block; font-size: 15.5px; font-weight: 600; letter-spacing: -.02em; }
+.lp-tocca button span { display: block; margin-top: 2px; font-size: 13px; color: var(--ink3); }
+.lp-tocca button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--venom); }
+.lp-tocca button[aria-pressed="true"] span { color: #C9CEC1; }
+.lp-tocca button:disabled { opacity: .38; cursor: default; text-decoration: line-through; }
+.lp-tocca[aria-invalid="true"] button { border-color: #B3261E; }
+/* I giorni come fogli di calendario: il giorno della settimana sopra, il numero grande sotto. */
+.lp-tocca.giorni { display: grid; grid-template-columns: repeat(4, 1fr); }
+.lp-tocca.giorni button { display: flex; flex-direction: column-reverse; align-items: center; justify-content: center; min-height: 68px; padding: 8px 4px; }
+.lp-tocca.giorni button b { font-size: 24px; letter-spacing: -.045em; line-height: 1.05; }
+.lp-tocca.giorni button span { margin: 0 0 1px; font-size: 13px; text-transform: capitalize; }
+.lp-tocca.giorni button:last-child { flex-direction: column; }
+.lp-tocca.giorni button:last-child b { font-size: 15.5px; letter-spacing: -.02em; }
+.lp-tocca.giorni button:last-child span { text-transform: none; }
+.lp-tocca.ore { display: grid; grid-template-columns: 1fr 1fr; }
+.lp-quando + .lp-quando, .lp-quando { padding-bottom: 6px; }
+.lp4-form .btn.sm { border: 1.5px solid rgba(11, 18, 9, .3); background: none; color: var(--ink); border-radius: 12px; padding: 11px 16px; font-size: 14.5px; }
+.lp-check { display: grid; grid-template-columns: 26px 1fr; gap: 14px; align-items: start; margin: 36px 0 20px; cursor: pointer; font-size: 15px; line-height: 1.45; color: var(--ink); }
+.lp-check input { position: absolute; opacity: 0; width: 26px; height: 26px; margin: 0; cursor: pointer; }
+.lp-check .lp-box { width: 26px; height: 26px; border-color: var(--ink); background: #fff; }
+.lp-check input:checked + .lp-box { background: var(--ink); border-color: var(--ink); }
+.lp-check input:checked + .lp-box::after { content: ""; width: 11px; height: 6px; margin-top: -2px; border-left: 2.5px solid var(--venom); border-bottom: 2.5px solid var(--venom); transform: rotate(-45deg); }
+.lp-check input:focus-visible + .lp-box { outline: 2px solid var(--ink); outline-offset: 2px; }
+.lp-check input[aria-invalid="true"] + .lp-box { border-color: #B3261E; }
+.lp4 .btn.lp-send { width: 100%; height: 68px; padding: 0 20px; border-radius: 19px; background: var(--ink); border-color: var(--ink); color: var(--venom); font-size: 18.5px; font-weight: 650; letter-spacing: -.015em; box-shadow: 0 22px 40px -24px rgba(11, 18, 9, .9), inset 0 1px 0 rgba(255, 255, 255, .12); }
+.lp4 .btn.lp-send:active { background: #000; }
+.lp-err { color: #B3261E; font-size: 14.5px; font-weight: 500; margin: 0 0 14px; }
+.lp4-form .input[aria-invalid="true"] { border-color: #B3261E; }
+.lp4-form .field + .lp-err { margin: -10px 0 20px; }
+.lp4-form textarea.input + .lp-err { margin: 9px 0 0; }
+.lp4-form .btn.lp-riserva { width: 100%; padding: 15px; margin-bottom: 12px; font-size: 15px; }
+.lp-note { font-size: 14px; margin-top: 14px; color: var(--ink3); }
+.lp4-rass { text-align: center; color: var(--ink); font-weight: 500; text-wrap: balance; }
+.lp4-form details { margin-top: 24px; font-size: 14px; line-height: 1.5; color: var(--ink3); }
+.lp4-form summary { cursor: pointer; color: var(--ink); font-weight: 500; }
+.lp4-form details a { color: var(--ink); }
+.lp4-form details p { margin: 10px 0 0; max-width: 62ch; }
+.lp4-hero :focus-visible, .lp4-form :focus-visible { outline-color: var(--ink); }
+.lp-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.lp4-testo { background: #fff !important; border: 1.5px solid rgba(11, 18, 9, .2) !important; border-radius: 14px !important; padding: 13px 14px !important; font-size: 16px !important; color: var(--ink); margin-bottom: 14px; min-height: 0; }
+.lp4-link { border: 0; background: none; padding: 0; color: var(--ink); text-decoration: underline; cursor: pointer; font-size: inherit; }
+
+/* ── il piede: la valle di notte, e il nome ── */
+.lp4-foot { position: relative; z-index: 2; min-height: 78vh; min-height: 78svh; display: flex; flex-direction: column; justify-content: flex-end; padding: 60px var(--lato) calc(var(--safe-b) + 28px); background: var(--notte); color: var(--bone); overflow: hidden; }
+.gl .lp4-foot { background: linear-gradient(transparent 34%, rgba(14, 16, 11, .82) 78%); }
+.lp4:not(.gl) .lp4-foot { min-height: 0; margin-top: -28px; padding-top: 72px; }
+.lp4-word { font-size: clamp(108px, 31vw, 178px); line-height: .82; white-space: nowrap; margin: 0 0 22px -5px; }
+.lp4-word span { font-family: var(--serif); letter-spacing: -.04em; }
+.lp4-word b { font-weight: 800; letter-spacing: -.055em; color: var(--venom); }
+.lp4-foot p { margin: 0; font-size: 14.5px; color: #C3C8BB; }
+.lp4-foot a { color: var(--bone); }
+.lp4-foot .lp4-legal { margin-top: 8px; font-size: 12.5px; color: var(--soft); }
+
+/* La barra che accompagna. */
+.lp4-bar { position: fixed; left: 50%; bottom: calc(var(--safe-b) + 14px); z-index: 20; width: min(calc(100vw - 28px), 420px); height: 62px; padding: 0 8px 0 22px; display: flex; align-items: center; justify-content: space-between; border-radius: 19px; background: rgba(11, 18, 9, .92); color: var(--paper); box-shadow: 0 18px 40px -14px rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(236, 233, 225, .16); font-weight: 500; transform: translate(-50%, 90px); opacity: 0; pointer-events: none; transition: transform .35s cubic-bezier(.2, .8, .2, 1), opacity .25s ease; }
+.lp4-bar.on { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+.lp4-bar a { height: 46px; padding: 0 22px; display: inline-flex; align-items: center; border-radius: 13px; background: var(--venom); color: var(--ink); font-weight: 650; text-decoration: none; }
+
+/* ── telefoni bassi: dentro Instagram lo schermo utile è più corto ── */
+@media (max-height: 720px) and (max-width: 1099px) { .lp4-h .s { font-size: clamp(68px, 21vw, 120px); } .lp4-h .g { font-size: clamp(48px, 14.8vw, 86px); } .lp4-h { margin-bottom: 16px; } .lp4-sub { font-size: 16.5px; margin-bottom: 16px; } .lp4-hero { padding-bottom: 50px; } }
+
+/* ── schermo grande: la stessa valle, aperta ── */
+@media (min-width: 1100px) {
+  .lp4 { --lato: max(56px, calc((100vw - 1180px) / 2)); }
+  .lp4-hero { padding: 28px 56px 84px; }
+  .lp4-body { display: grid; grid-template-columns: 1fr 380px; column-gap: 56px; align-items: end; }
+  .lp4-h { margin: 0; }
+  .lp4-h .s { font-size: min(15vw, 28vh, 250px); }
+  .lp4-h .g { font-size: min(10.6vw, 19.8vh, 178px); }
+  .lp4-segni > span { font-size: 14px; }
+  .lp4-dark { padding-top: 76px; padding-bottom: 96px; }
+  .lp4-k { font-size: 46px; margin-bottom: 26px; }
+  .lp-opts { display: grid; grid-template-columns: 1fr 1fr; column-gap: 64px; }
+  .lp-opt b { font-size: 30px; }
+  .lp-opt::before { inset: -1px -20px; border-radius: 16px; }
+  .lp4-steps { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 40px; }
+  .lp4-steps li { padding: 62px 0 0; }
+  .lp4-steps li::after { left: 56px; right: -26px; top: 16px; bottom: auto; border-left: 0; border-top: 2px dashed rgba(185, 255, 166, .4); }
+  .lp4-form { padding: 84px max(56px, calc((100vw - 660px) / 2)) 110px; }
+  .lp-tocca.giorni { grid-template-columns: repeat(8, 1fr); }
+  .lp-tocca.ore { grid-template-columns: repeat(4, 1fr); }
+  .lp4-foot { min-height: 92vh; padding: 56px 56px 40px; }
+  .lp4-word { font-size: min(25vw, 400px); margin-left: -12px; }
+}
+
+@keyframes pop { from { transform: scale(.6); } }
+/* Un solo momento di movimento, all'apertura: le due righe salgono, poi passa l'evidenziatore. */
+@media (prefers-reduced-motion: no-preference) {
+  .lp4-h span { animation: rise .8s cubic-bezier(.2, .8, .2, 1) backwards; }
+  .lp4-h .g { animation-delay: .09s; }
+  .lp4-h mark { animation: swipe .7s .6s cubic-bezier(.3, .7, .2, 1) backwards; }
+  .lp4-lato { animation: rise .8s .2s cubic-bezier(.2, .8, .2, 1) backwards; }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(22px); } }
+@keyframes swipe { from { background-size: 0% 44%; } }
