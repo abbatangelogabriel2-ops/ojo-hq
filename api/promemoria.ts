@@ -1,6 +1,7 @@
 // Promemoria di REGIA. Lo chiama ogni ora GitHub Actions (senza chiavi: basta l'indirizzo).
 // Ogni avviso parte una volta sola, anche se l'indirizzo viene chiamato più volte:
 // appuntamenti segnati come avvisati, richieste segnate, riepiloghi del mattino una volta al giorno.
+// Lo chiama anche Vercel, a orari fissi (vercel.json → crons): GitHub arriva spesso con mezz'ora o più di ritardo.
 import type { VercelRequest, VercelResponse } from "./_vercel.js";
 import { service, supaUrl } from "./_ai.js";
 import { sendPush, type Msg } from "./_push.js";
@@ -98,15 +99,18 @@ export async function giro(db: Db, now = rome()) {
   return out;
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+export default async function handler(req: VercelRequest, res: VercelResponse, o: { db?: Db; dopo?: (p: Promise<unknown>) => void } = {}) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
   if (req.method !== "GET" && req.method !== "POST") { res.setHeader("Allow", "GET, POST"); return res.status(405).json({ errore: "metodo" }); }
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !supaUrl()) return res.status(503).json({ errore: "non_attiva" });
   const tipo = String(req.query?.tipo ?? "");
-  if (tipo === "radar" || tipo === "allarmi") return radar(req, res, tipo);
+  const db = o.db ?? service(), dopo = o.dopo ?? waitUntil;
+  if (tipo === "radar" || tipo === "allarmi") return radar(req, res, tipo, db, dopo);
+  // Ogni giro dei promemoria guarda anche RADAR: se il report di oggi manca o è a metà, lo fa andare avanti. Se è tutto a posto non fa niente.
+  dopo(report(db, { deadline: Date.now() + 285e3 }).catch(() => null));
   try {
-    const r = await giro(service());
+    const r = await giro(db);
     // Fuori si dice solo che il giro è fatto: nessun nome, nessun dato.
     return res.status(200).json({ ok: true, saltato: Boolean((r as any).saltato) });
   } catch {
@@ -114,16 +118,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 }
 
-// RADAR. GET (lo chiama GitHub, senza chiavi): fa il giro solo se è l'ora giusta e non è già fatto.
-// POST con l'accesso di Gabriel: «Fallo adesso» dall'app RADAR (al massimo 6 volte al giorno).
+// RADAR. GET (lo chiamano gli orologi, senza chiavi): fa o completa il report solo se è l'ora giusta e non è già intero.
+// POST con l'accesso di Gabriel: «Rifallo» o «Riprova» dall'app RADAR (al massimo 6 volte al giorno).
 // ?stato=1 con l'accesso di Gabriel: com'è andato l'ultimo giro.
 const FORZATI_AL_GIORNO = 6;
-async function radar(req: VercelRequest, res: VercelResponse, tipo: "radar" | "allarmi") {
+async function radar(req: VercelRequest, res: VercelResponse, tipo: "radar" | "allarmi", db: Db, dopo: (p: Promise<unknown>) => void) {
   const deadline = Date.now() + 285e3;
-  const db = service();
   let force = false;
-  // Senza accesso si vede solo se l'ultimo giro è andato bene e quando. Il motivo di un errore lo legge solo Gabriel nell'app.
-  if (req.query?.stato && !req.headers.authorization) { const s = await statoGiro(db); return res.status(200).json({ inCorso: s.inCorso, ultimo: s.ultimo, esito: s.esito }); }
+  // Senza accesso si vede solo se il report di oggi c'è (intero, a metà, manca) e se va avanti da solo. Il motivo di un errore lo legge solo Gabriel nell'app.
+  if (req.query?.stato && !req.headers.authorization) { const s = await statoGiro(db); return res.status(200).json({ oggi: s.oggi, inCorso: s.inCorso, riprova: s.riprova, ultimo: s.ultimo, esito: s.esito }); }
   if (req.method === "POST" || req.query?.stato) {
     const auth = String(req.headers.authorization ?? "");
     const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
@@ -147,10 +150,10 @@ async function radar(req: VercelRequest, res: VercelResponse, tipo: "radar" | "a
       force = true;
     }
   }
-  // Da GitHub: risponde subito e lavora dopo (il giro dura minuti, non serve tenere aperta la chiamata).
+  // Da un orologio: risponde subito e lavora dopo (il giro dura minuti, non serve tenere aperta la chiamata).
   if (req.method === "GET") {
-    const lavoro = (tipo === "radar" ? report(db, { force: false, deadline }) : allarmi(db, { deadline })).catch(() => null);
-    waitUntil(lavoro);
+    if (tipo === "radar") { const s = await statoGiro(db); if (s.oggi === "intero" && !s.passo) return res.status(200).json({ partito: false, oggi: s.oggi }); }
+    dopo((tipo === "radar" ? report(db, { deadline, continua: Boolean(req.query?.continua) }) : allarmi(db, { deadline })).catch(() => null));
     return res.status(202).json({ partito: true });
   }
   try {

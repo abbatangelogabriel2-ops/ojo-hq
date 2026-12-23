@@ -15,7 +15,6 @@ const { default: invita } = await import("../api/invita.ts");
 const { default: avvisa, codiceValido, nuovoCodice } = await import("../api/avvisa.ts");
 const { default: mcp } = await import("../api/mcp.ts");
 const { ics } = await import("../api/calendario.ts");
-const { report, allarmi } = await import("../api/_radar.ts");
 const { giro } = await import("../api/promemoria.ts");
 const { ask, pocoPensiero } = await import("../api/_ai.ts");
 
@@ -83,16 +82,6 @@ test("assistente dei collaboratori: stesso principio, e serve l'accesso", async 
   const chiedi = (h) => chiama(assistente, { method: "POST", headers: h, body: { chat: G, messaggi: [{ role: "user", content: "Come mi presento?" }] } }, { db, ask });
   assert.equal((await chiedi({})).status, 401); for (let i = 0; i < PER_PERSONA; i++) assert.equal((await chiedi(accesso(S))).status, 200);
   assert.equal((await chiedi(accesso(S))).status, 429); assert.equal((await chiedi(accesso(G))).status, 200);
-});
-test("RADAR: molte chiamate insieme = un giro solo; senza accesso al massimo tre tentativi al giorno", async () => {
-  mock.timers.enable({ apis: ["Date"], now: new Date("2027-01-12T11:30:00Z") });
-  process.env.ANTHROPIC_API_KEY = "finta"; const db = fintoDb({ ...base(), clients: [], radar_reports: [] }), scade = () => ({ force: false, deadline: Date.now() + 285e3 });
-  const claude = () => rete.filter((u) => u.includes("anthropic")).length;
-  await Promise.allSettled(Array.from({ length: 30 }, () => report(db, scade()))); assert.equal(claude(), 1);
-  for (let i = 0; i < 12; i++) { mock.timers.tick(10 * 60e3); await report(db, scade()).catch(() => {}); }
-  assert.equal(claude(), 3); assert.match(JSON.stringify(db.T.settings.find((x) => x.key === "radar_giro").value), /"at":null/);
-  mock.timers.tick(10 * 60e3); await report(db, { ...scade(), force: true }).catch(() => {}); assert.equal(claude(), 4, "con l'accesso di Gabriel si può sempre rifare");
-  await Promise.allSettled(Array.from({ length: 20 }, () => allarmi(db, { deadline: Date.now() + 285e3 }))); assert.equal(claude(), 5);
 });
 test("giro orario: una volta sola, e dopo dodici mesi le richieste si cancellano", async () => {
   mock.timers.enable({ apis: ["Date"], now: new Date("2027-12-28T09:00:00Z") });

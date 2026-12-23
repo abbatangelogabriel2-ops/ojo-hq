@@ -10,7 +10,7 @@ Primo controllo il 13 dicembre 2026, secondo il 22 dicembre 2026 (in fondo). Qui
 - **Link.** Indirizzi, numeri e nomi profilo che arrivano dal database (anche da RADAR, che legge il web) vengono ripuliti: nei link passano solo `http` e `https`.
 - **Pagine.** Il sito manda intestazioni che vietano codice esterno, l'inserimento in altre pagine e i collegamenti verso server diversi da Supabase (`vercel.json`).
 - **Collegamento a Claude** (`/api/mcp`). Serve una chiave di almeno 24 caratteri, altrimenti resta chiuso. Ogni dato in ingresso viene controllato (tipo, lunghezza, valori ammessi). Non esistono strumenti che cancellano. Se un nome corrisponde a più clienti, si ferma e chiede.
-- **RADAR.** Quello che legge in rete è trattato come informazione, non come ordine. I link che salva sono solo `https`.
+- **RADAR.** Quello che legge in rete è trattato come informazione, non come ordine. I link che salva sono solo `https` e li mette il programma, presi dalle pagine trovate dalla ricerca: il modello può solo indicarne il numero, non scrivere un indirizzo.
 - **Demo dell'agente** (`/demo/`). È pubblica apposta, ma è scritta a mano e gira solo nel telefono di chi la apre: non chiama nessun servizio, non costa niente, non tocca nessun dato.
 - **Motori automatici** (GitHub Actions). Possono solo leggere il codice. Le azioni usate sono fissate a una versione precisa.
 
@@ -70,7 +70,7 @@ Fatto sul sito acceso, solo guardando, e sul codice con prove in un ambiente fin
 **Corretto:**
 
 1. Una persona sola poteva mandare 300 volte il modulo e chiuderlo a tutti per il resto della giornata. Lo stesso per gli agenti dei clienti e per l'assistente dei collaboratori.
-2. L'indirizzo che fa partire RADAR è pubblico: finché il report del giorno mancava, chiunque poteva farlo ripartire a pagamento quante volte voleva. Ora parte una volta sola anche con molte chiamate insieme, e senza l'accesso di Gabriel si prova al massimo tre volte al giorno.
+2. L'indirizzo che fa partire RADAR è pubblico: finché il report del giorno mancava, chiunque poteva farlo ripartire a pagamento quante volte voleva. Ora parte una volta sola anche con molte chiamate insieme, e ogni passo del report ha un numero massimo di tentativi al giorno (3 per la ricerca, 4 per il report, 4 per le idee). Solo Gabriel, dall'app, può farne partire uno nuovo: al massimo sei volte al giorno.
 3. I video dei corsi interni si aprivano senza accesso. Ora stanno in `corsi/`, li dà il server con un codice che scade dopo 6 ore.
 4. «Togli» su un collaboratore cancellava solo l'invito: lui continuava a vedere i dati. Ora perde l'accesso subito.
 5. Un testo scritto dal pubblico poteva diventare una formula nel file dei movimenti aperto con Excel. Ora resta testo.

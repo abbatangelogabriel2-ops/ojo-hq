@@ -30,10 +30,10 @@ export function fintoDb(T = {}, { errore } = {}) {
       chiamate.push([this.op, this.t]);
       if (errore?.(this)) return { data: null, error: { message: "guasto finto" } };
       let out;
-      const nuovo = (r) => { const n = { id: randomUUID(), created_at: new Date().toISOString(), ...r }; tab.push(n); return n; };
+      const nuovo = (r) => { const n = { id: randomUUID(), created_at: new Date().toISOString(), ...(this.t === "ideas" ? { vote: null, sent_to_regia: false } : {}), ...r }; tab.push(n); return n; };
       if (this.op === "insert") out = this.r.map(nuovo);
       else if (this.op === "upsert") {
-        const ks = String(this.o.onConflict ?? ({ settings: "key", server_secrets: "key", invites: "email" }[this.t] ?? "id")).split(",");
+        const ks = String(this.o.onConflict ?? ({ settings: "key", server_secrets: "key", invites: "email", radar_reports: "date", social_stats: "account,date" }[this.t] ?? "id")).split(",");
         out = this.r.map((r) => { const e = tab.find((x) => ks.every((k) => x[k] === r[k])); if (!e) return nuovo(r); if (!this.o.ignoreDuplicates) Object.assign(e, r); return e; });
       } else {
         out = tab.filter((x) => this.f.every((f) => f(x)));

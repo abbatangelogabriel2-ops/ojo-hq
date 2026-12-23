@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { currentRole, db, DEMO, supabase, type Row } from "../shared/db";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { currentRole, db, DEMO, refresh, supabase, type Row } from "../shared/db";
 import {
   DemoBanner, enablePush, faceId, FaceIdGate, fmtDay, go, icons, Login, Sheet, Tabs, toast, Toaster, today, useList, useRoute, useSession, Vote, ExtLink, handle,
 } from "../shared/kit";
@@ -45,21 +45,24 @@ function Shell() {
   );
 }
 
-function useLatestDate() {
-  const { rows } = useList("radar_reports", { order: "date", limit: 1 });
-  return rows[0] as Row | undefined;
-}
+/** Finché i dati non sono arrivati si dice che stanno arrivando: niente «nessun report» o «non caricati» che poi spariscono. */
+const vuoto = (loading: boolean, err: string | null, testo: string) => (err ? "Non riesco a leggere i dati. Controlla la connessione e riapri." : loading ? "Carico…" : testo);
 
 function Today() {
-  const rep = useLatestDate();
+  const { rows: reps, loading, err } = useList("radar_reports", { order: "date", limit: 1 });
+  const rep = reps[0] as Row | undefined;
+  const giro = useGiro();
   const date = rep?.date ?? today();
-  const { rows: trends } = useList("trends", { filters: [["date", "eq", date]], order: "heat" });
+  const { rows: trends, loading: carico, err: errTrend } = useList("trends", { filters: [["date", "eq", date]], order: "heat" });
   const [niche, setNiche] = useState("tutte");
   const list = (trends as Row[]).filter((t) => niche === "tutte" || t.niche === niche);
   const [sel, setSel] = useState<Row | null>(null);
+  // Se il report di oggi manca o è a metà lo si dice in cima, prima di tutto il resto: sotto c'è quello di prima.
+  const inCima = Boolean(rep) && (rep!.date !== today() || (giro.st != null && giro.st.oggi !== "intero"));
   return (
     <>
       <div className="top"><div className="brand">RADAR<i>.</i></div><span className="small mute">{rep ? fmtDay(rep.date) : ""}</span></div>
+      {inCima && (giro.st || giro.muto) && <div className="card" style={{ marginBottom: 26 }}><Giro {...giro} costo={rep!.cost_eur} diOggi={rep!.date === today()} /></div>}
       <div className="griglia">
       <div>
       {trends.length > 0 && (
@@ -72,10 +75,10 @@ function Today() {
         <div className="card hl">
           <div className="t-title">{rep.headline}</div>
           <div className="prose" style={{ marginTop: 10, color: "var(--bone2)", fontSize: 15 }}>{rep.summary}</div>
-          {rep.date !== today() && <p className="small" style={{ color: "var(--amber)" }}>Il report di oggi arriva verso le 13.</p>}
-          <Giro primo={false} />
+          {!inCima && <div className="mt"><Giro {...giro} costo={rep.cost_eur} diOggi /></div>}
         </div>
-      ) : <div className="card hl"><div className="t-title">Ancora nessun report</div><p className="mute">Arriva da solo ogni giorno verso le 13. Il primo puoi farlo partire subito.</p><Giro primo /></div>}
+      ) : loading || err ? <div className="card hl"><p className="mute">{vuoto(loading, err, "")}</p></div>
+        : <div className="card hl"><div className="t-title">Ancora nessun report</div><p className="mute">Arriva da solo ogni giorno, entro le 13. Il primo puoi farlo partire subito.</p><div className="mt"><Giro {...giro} primo diOggi={false} /></div></div>}
       </div>
       <div>
       <div className="t-h2">Cosa sale</div>
@@ -89,7 +92,7 @@ function Today() {
             <span className="calore">{t.heat}</span>
             <div className="grow"><div className="title" style={{ whiteSpace: "normal", lineHeight: 1.25 }}>{t.title}</div><div className="heat" style={{ width: t.heat + "%" }} /><div className="sub" style={{ marginTop: 7 }}>{NICHES[t.niche]}{REGIONI[t.region] ? ", " + REGIONI[t.region] : ""}</div></div>
           </button>
-        )) : <div className="empty">Nessun trend per questa nicchia.</div>}
+        )) : <div className="empty">{vuoto(carico || loading, errTrend, "Nessun trend per questa nicchia.")}</div>}
       </div>
       </div>
       </div>
@@ -98,7 +101,8 @@ function Today() {
           <div className="flex" style={{ gap: 14 }}><span className="calore" style={{ width: "auto", fontSize: 52 }}>{sel.heat}</span><div className="grow"><div className="small mute">{NICHES[sel.niche]}{REGIONI[sel.region] ? ", " + REGIONI[sel.region] : ""}</div><div className="heat" style={{ width: sel.heat + "%", marginTop: 6 }} /></div></div>
           {sel.why && <><div className="t-label mt">Perché sale</div><p className="prose">{sel.why}</p></>}
           {sel.how_to_use && <><div className="t-label">Come usarlo</div><p className="prose">{sel.how_to_use}</p></>}
-          {(sel.links ?? []).length > 0 && <><div className="t-label">Fonti</div>{sel.links.map((l: any, i: number) => <p key={i} className="small"><ExtLink url={l?.url ?? l}>{String(l?.title ?? l?.url ?? l)}</ExtLink></p>)}</>}
+          <div className="t-label">Da dove lo sa</div>
+          {(sel.links ?? []).length > 0 ? sel.links.map((l: any, i: number) => <Pagina key={i} l={l} />) : <p className="small mute">Di questo trend non è stata salvata nessuna pagina da aprire.</p>}
           <div className="flex between mt"><span className="mute small">Ti serve?</span>
             <Vote value={sel.vote} onVote={async (v) => { await db.update("trends", sel.id!, { vote: v }); setSel({ ...sel, vote: v }); toast("Grazie, RADAR impara"); }} /></div>
         </Sheet>
@@ -107,8 +111,17 @@ function Today() {
   );
 }
 
+/** Una pagina da aprire: titolo, sito e giorno in cui è uscita. */
+function Pagina({ l }: { l: any }) {
+  const url = String(l?.url ?? l ?? "");
+  let sito = ""; try { sito = new URL(url).hostname.replace(/^www\./, ""); } catch { /* indirizzo strano: si mostra com'è */ }
+  return <p className="small" style={{ margin: "6px 0 12px" }}><ExtLink url={url}>{l?.title || url}</ExtLink><br /><span className="mute">{[sito, l?.data && fmtDay(l.data)].filter(Boolean).join(", ")}</span></p>;
+}
+
 function Ideas() {
-  const { rows } = useList("ideas", { order: "date", limit: 60 });
+  const { rows: tutte, loading, err } = useList("ideas", { order: "date", limit: 60 });
+  // RADAR le salva dalla più forte alla meno forte: dentro lo stesso giorno si tiene quell'ordine.
+  const rows = [...(tutte as Row[])].sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")));
   const [who, setWho] = useState("tutti");
   const names = Array.from(new Set((rows as Row[]).map((i) => i.for_whom ?? "Per te")));
   const list = (rows as Row[]).filter((i) => who === "tutti" || (i.for_whom ?? "Per te") === who);
@@ -126,7 +139,7 @@ function Ideas() {
         <button className={"chip" + (who === "tutti" ? " on" : "")} onClick={() => setWho("tutti")}>Tutte</button>
         {names.map((n) => <button key={n} className={"chip" + (who === n ? " on" : "")} onClick={() => setWho(n)}>{n}</button>)}
       </div>
-      {list.length === 0 && <div className="rows"><div className="empty">Le idee arrivano con il report delle 13.</div></div>}
+      {list.length === 0 && <div className="rows"><div className="empty">{vuoto(loading, err, "Le idee arrivano con il report, entro le 13.")}</div></div>}
       {list.map((i) => (
         <div className="card idea" key={i.id}>
           <button className="row" style={{ padding: 0, border: 0 }} onClick={() => setSel(i)}>
@@ -156,11 +169,14 @@ function Ideas() {
 }
 
 function Lessons() {
-  const { rows } = useList("lessons", { order: "date", limit: 40 });
+  const { rows: tutte, loading, err } = useList("lessons", { order: "date", limit: 40 });
+  // Una al giorno: i rifacimenti fatti prima del 23 dicembre 2026 ne avevano lasciate di doppie. Quelle votate, accettate o scartate restano tutte.
+  const toccata = (l: Row) => l.vote != null || (l.method_status ?? "proposto") !== "proposto";
+  const rows = (tutte as Row[]).filter((l, i) => toccata(l) || !(tutte as Row[]).some((x, j) => x.date === l.date && x.id !== l.id && (j < i || toccata(x))));
   return (
     <>
       <div className="top"><div className="brand">Lezioni</div></div>
-      {rows.length === 0 && <div className="rows"><div className="empty">Ogni giorno una lezione nuova.</div></div>}
+      {rows.length === 0 && <div className="rows"><div className="empty">{vuoto(loading, err, "Ogni giorno una lezione nuova.")}</div></div>}
       {(rows as Row[]).map((l) => (
         <div className="card" key={l.id}>
           <div className="small mute">{fmtDay(l.date)}</div>
@@ -186,19 +202,19 @@ function Lessons() {
 }
 
 function Alerts() {
-  const { rows } = useList("alerts", { order: "created_at", limit: 50 });
+  const { rows, loading, err } = useList("alerts", { order: "created_at", limit: 50 });
   useEffect(() => { (rows as Row[]).filter((a) => !a.seen).forEach((a) => db.update("alerts", a.id!, { seen: true })); }, [rows.length]); // eslint-disable-line
   return (
     <>
       <div className="top"><div className="brand">Allarmi</div></div>
       <p className="small mute">Quando un trend esplode, RADAR ti manda una notifica. Controlla più volte al giorno.</p>
-      {rows.length === 0 && <div className="rows"><div className="empty">Tutto tranquillo.</div></div>}
+      {rows.length === 0 && <div className="rows"><div className="empty">{vuoto(loading, err, "Tutto tranquillo.")}</div></div>}
       {(rows as Row[]).map((a) => (
         <div className={"card" + (!a.seen ? " hl" : "")} key={a.id}>
           <div className="small mute">{new Date(a.created_at).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}{a.niche ? ", " + NICHES[a.niche] : ""}</div>
           <div className="t-title" style={{ margin: "6px 0 8px" }}>{a.title}</div>
           {a.body && <p className="prose small" style={{ margin: 0 }}>{a.body}</p>}
-          {(a.links ?? []).map((l: any, i: number) => <p key={i} className="small"><ExtLink url={l?.url ?? l}>{String(l?.title ?? l?.url ?? l)}</ExtLink></p>)}
+          {(a.links ?? []).map((l: any, i: number) => <Pagina key={i} l={l} />)}
         </div>
       ))}
     </>
@@ -206,7 +222,7 @@ function Alerts() {
 }
 
 function Sources() {
-  const { rows: acc } = useList("watch_accounts", { order: "platform", asc: true });
+  const { rows: acc, loading, err } = useList("watch_accounts", { order: "platform", asc: true });
   const { rows: reps } = useList("radar_reports", { order: "date", limit: 1 });
   const [fid, setFid] = useState(faceId.enabled());
   const rep = reps[0] as Row | undefined;
@@ -215,7 +231,7 @@ function Sources() {
       <div className="top"><div className="brand">Fonti</div><a className="btn sm" href="../regia/">REGIA ›</a></div>
       <div className="card">
         <div className="t-label">Dove guarda RADAR</div>
-        <p className="small">Google Trends (Italia e mondo), Reddit e la ricerca web di Claude; YouTube Shorts, TikTok e Instagram quando aggiungi le loro chiavi. Studia 4 nicchie e i numeri dei tuoi post.</p>
+        <p className="small">I giornali della valle (Valtellina Notizie e Radio TSN), Google Trends in Italia e negli Stati Uniti, Reddit e la ricerca web di Claude; YouTube Shorts, TikTok e Instagram quando aggiungi le loro chiavi. Tiene conto dei numeri dei tuoi post.</p>
         {rep && <p className="small mute">Ultimo report: {fmtDay(rep.date)}{rep.cost_eur != null ? `, costo ${Number(rep.cost_eur).toFixed(2).replace(".", ",")} €` : ""}</p>}
         {rep && rep.sources?.length > 0 && <p className="small mute">Fonti usate: {rep.sources.join(", ")}</p>}
       </div>
@@ -226,12 +242,12 @@ function Sources() {
           <a key={a.id} className="row" href={a.platform === "instagram" ? `https://instagram.com/${handle(a.handle)}` : a.platform === "tiktok" ? `https://tiktok.com/@${handle(a.handle)}` : a.platform === "youtube" ? `https://youtube.com/@${handle(a.handle)}` : "#"} target="_blank" rel="noopener noreferrer">
             <div className="grow"><div className="title">{a.handle}</div><div className="sub">{[a.platform, a.niche && NICHES[a.niche], a.why].filter(Boolean).join(", ")}</div></div>
           </a>
-        )) : <div className="empty">Li trova RADAR da solo, report dopo report.</div>}
+        )) : <div className="empty">{vuoto(loading, err, "Ancora nessuno.")}</div>}
       </div>
       <div className="t-h2">Impostazioni</div>
       <div className="rows">
         <div className="row" style={{ cursor: "default" }}>
-          <div className="grow"><div className="title">Notifiche</div><div className="sub">Report delle 13 e allarmi</div></div>
+          <div className="grow"><div className="title">Notifiche</div><div className="sub">Report del giorno, allarmi e avvisi se qualcosa non riesce</div></div>
           <button className="btn sm" onClick={() => enablePush("radar").then(() => toast("Notifiche attive")).catch((e) => toast(e.message))}>Attiva</button>
         </div>
         <div className="row" style={{ cursor: "default" }}>
@@ -248,44 +264,76 @@ function Sources() {
   );
 }
 
-// «Fallo adesso»: chiede al sito di rifare il report di oggi (2-4 minuti). Dice anche se l'ultimo giro è andato male.
-function Giro({ primo }: { primo: boolean }) {
-  const [st, setSt] = useState<{ inCorso: boolean; esito: string | null; errore: string | null; chiave: boolean } | null>(null);
-  const [lavoro, setLavoro] = useState(false);
-  const token = async () => (await supabase?.auth.getSession())?.data.session?.access_token ?? "";
-  const leggi = async () => {
+interface StatoGiro { oggi: "intero" | "a metà" | "manca"; inCorso: boolean; passo: number | null; riprova: boolean; errore: string | null; nota: string | null; chiave: boolean }
+const FASI = ["cerco sul web", "scrivo il report", "scelgo le idee"];
+const token = async () => (await supabase?.auth.getSession())?.data.session?.access_token ?? "";
+
+/** Com'è messo il report di oggi. Mentre RADAR lavora si rilegge da solo; a ogni passo finito le pagine si aggiornano. */
+function useGiro() {
+  const [st, setSt] = useState<StatoGiro | null>(null);
+  const [muto, setMuto] = useState(false);
+  const leggi = useCallback(async () => {
     if (DEMO || !supabase) return;
-    try { const r = await fetch("/api/promemoria?tipo=radar&stato=1", { headers: { authorization: "Bearer " + (await token()) } }); if (r.ok) setSt(await r.json()); } catch { /* niente */ }
-  };
-  useEffect(() => { leggi(); }, []);
+    try {
+      const r = await fetch("/api/promemoria?tipo=radar&stato=1", { headers: { authorization: "Bearer " + (await token()) } });
+      if (!r.ok) throw new Error();
+      setSt(await r.json()); setMuto(false);
+    } catch { setMuto(true); }
+  }, []);
+  useEffect(() => { leggi(); }, [leggi]);
+  const prima = useRef("");
+  useEffect(() => {
+    if (!st) return;
+    const ora = `${st.inCorso}${st.passo}${st.oggi}`;
+    if (prima.current && prima.current !== ora) refresh();
+    prima.current = ora;
+    if (!st.inCorso) return;
+    const t = setInterval(leggi, 8000);
+    return () => clearInterval(t);
+  }, [st, leggi]);
+  return { st, muto, leggi };
+}
+
+/** Una riga che dice la verità sul report di oggi, e il tasto giusto per quel momento. */
+function Giro({ st, muto, leggi, primo = false, diOggi, costo }: { st: StatoGiro | null; muto: boolean; leggi: () => Promise<void>; primo?: boolean; diOggi: boolean; costo?: number | null }) {
+  const [lavoro, setLavoro] = useState(false);
   if (DEMO || !supabase) return null;
+  if (!st) return muto ? <div><p className="small" style={{ color: "var(--amber)", marginTop: 0 }}>Non riesco a sapere com'è messo il report di oggi.</p><button className="btn sm" onClick={leggi}>Controlla di nuovo</button></div> : null;
   const parti = async () => {
     setLavoro(true);
-    toast("Ci vogliono 2-4 minuti: puoi chiudere l'app, ti arriva la notifica.");
+    toast("Ci vogliono 3-5 minuti: puoi chiudere l'app, ti arriva la notifica.");
+    setTimeout(leggi, 2500);
     try {
       const r = await fetch("/api/promemoria?tipo=radar", { method: "POST", headers: { authorization: "Bearer " + (await token()) } });
       const j = await r.json().catch(() => ({}));
-      if (r.ok && j.fatto) { toast(`Report pronto: ${j.trend} trend e ${j.idee} idee.`); setTimeout(() => location.reload(), 1200); return; }
-      toast(j.errore || (j.motivo === "già in corso" ? "Lo sta già facendo: aspetta un paio di minuti." : j.motivo ? "Non partito: " + j.motivo : "Non è riuscito: riprova tra poco."));
+      if (r.ok && j.fatto) { toast(`Report pronto: ${j.trend} trend e ${j.idee} idee.`); refresh(); }
+      else if (!j.continua) toast(j.errore || (j.motivo === "già in corso" ? "Lo sta già facendo: aspetta un paio di minuti." : j.motivo ? "Non partito: " + j.motivo : "Non è riuscito: riprova tra poco."));
     } catch { toast("Il collegamento si è interrotto: se stava lavorando, il report arriva lo stesso tra poco."); }
     setLavoro(false);
     leggi();
   };
+  const occupato = lavoro || st.inCorso;
+  const daSolo = st.riprova ? " Ci riprovo da solo; se hai fretta tocca qui sotto." : " Tocca qui sotto per riprovare.";
+  const riga = !st.chiave ? "Manca la chiave di Claude: si incolla in REGIA, Altro, Stato."
+    : occupato ? `Sto lavorando: ${FASI[(st.passo ?? 1) - 1]} (passo ${st.passo ?? 1} di 3).`
+    : st.oggi === "intero" ? (st.errore ? `Il rifacimento si è fermato: ${st.errore}. Quello che vedi è ancora buono.` : st.nota ? `Nota: ${st.nota}.` : "")
+    : st.oggi === "a metà" ? `Il report c'è, mancano le idee${st.errore ? `: ${st.errore}` : ""}.${daSolo}`
+    : st.errore ? `Il report di oggi non è ancora uscito: ${st.errore}.${daSolo}`
+    : primo ? "" : new Date().getHours() < 13 ? "Il report di oggi arriva entro le 13." : `Il report di oggi non è ancora uscito.${daSolo}`;
+  const tasto = occupato ? "Sto facendo il report…" : primo ? "Fai il primo report adesso" : st.oggi === "a metà" ? "Completa il report" : st.oggi === "intero" ? (st.errore ? "Riprova" : "Rifallo adesso") : diOggi ? "Rifallo adesso" : "Fallo adesso";
+  const nuovo = !occupato && st.chiave && st.oggi !== "a metà";
   return (
-    <div className="mt">
-      {st && !st.chiave && <p className="small" style={{ color: "var(--amber)" }}>Manca la chiave di Claude: si incolla in REGIA → Altro → Stato.</p>}
-      {st?.esito === "errore" && <p className="small" style={{ color: "var(--amber)" }}>L'ultimo giro non è riuscito{st.errore ? ` (${st.errore})` : ""}. Riprova.</p>}
-      {st?.esito === "ok" && st.errore && <p className="small" style={{ color: "var(--amber)" }}>{st.errore}</p>}
-      <button className={"btn sm" + (primo ? " primary" : "")} disabled={lavoro || st?.inCorso || st?.chiave === false} onClick={parti}>
-        {lavoro || st?.inCorso ? "Sto facendo il report…" : primo ? "Fai il primo report adesso" : "Rifallo adesso"}
-      </button>
+    <div>
+      {riga && <p className="small" style={{ marginTop: 0, color: occupato || (st.oggi === "intero" && !st.errore) ? "var(--mute)" : "var(--amber)" }} role="status">{riga}</p>}
+      <button className={"btn sm" + (primo || (st.oggi !== "intero" && !occupato) ? " primary" : "")} disabled={occupato || !st.chiave} onClick={parti}>{tasto}</button>
+      {nuovo && <span className="small mute" style={{ marginLeft: 12 }}>costa circa {(Number(costo) > 0.05 ? Number(costo) : 0.5).toFixed(2).replace(".", ",")} €</span>}
     </div>
   );
 }
 
 // I numeri veri dei post presi da Metricool: RADAR li usa per capire quali trend valgono per questo profilo.
 function Numeri() {
-  const { rows, reload } = useList("settings");
+  const { rows, reload, loading, err } = useList("settings");
   const v: any = (rows as Row[]).find((r: any) => r.key === "profilo_numeri")?.value;
   const [apri, setApri] = useState(false);
   const [txt, setTxt] = useState("");
@@ -302,7 +350,7 @@ function Numeri() {
   return (
     <div className="card mt">
       <div className="t-label">I numeri del tuo profilo</div>
-      <p className="small">{v?.post?.length ? `${v.post.length} post da ${v.fonte ?? "Metricool"}, aggiornati il ${fmtDay(v.aggiornato)}. RADAR li usa per scegliere i trend e le idee.` : "Non ancora caricati: senza, RADAR non sa cosa funziona da te."}</p>
+      <p className="small">{v?.post?.length ? `${v.post.length} post da ${v.fonte ?? "Metricool"}, aggiornati il ${fmtDay(v.aggiornato)}. RADAR li usa per scegliere i trend e le idee.` : vuoto(loading, err, "Non ancora caricati: senza, RADAR non sa cosa funziona da te.")}</p>
       <button className="btn sm" onClick={() => setApri(!apri)}>{apri ? "Chiudi" : "Aggiorna"}</button>
       {apri && (
         <div className="mt">

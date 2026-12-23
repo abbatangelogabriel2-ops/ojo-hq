@@ -1,7 +1,7 @@
 name: RADAR report del giorno
 on:
   schedule:
-    - cron: "20 10-13 * * *"   # dalle 11:20 alle 15:20 a Roma: il sito fa il report solo dopo le 12 e una volta al giorno (i giri dopo servono se il primo non riesce)
+    - cron: "20 10-13 * * *"   # dalle 11:20 alle 15:20 a Roma. È il secondo orologio: il primo sta su Vercel (vercel.json, crons), e ogni giro dei promemoria guarda anche RADAR
   workflow_dispatch:
 # Non serve nessuna chiave: il report lo fa il sito (api/promemoria?tipo=radar) con le chiavi che stanno su Vercel
 # e la chiave di Claude incollata in REGIA.
@@ -12,6 +12,26 @@ concurrency:
 jobs:
   report:
     runs-on: ubuntu-latest
-    timeout-minutes: 7
+    timeout-minutes: 25
     steps:
-      - run: curl -fsS --max-time 60 "https://ojo-hq.vercel.app/api/promemoria?tipo=radar"
+      # Verde solo se il report di oggi è intero. Se manca o è a metà diventa rosso: prima era verde sempre, anche nei giorni in cui non usciva.
+      - name: Fa partire il report e aspetta che sia intero
+        shell: bash
+        run: |
+          url="https://ojo-hq.vercel.app/api/promemoria?tipo=radar"
+          s=""
+          for giro in 1 2 3 4 5; do
+            curl -fsS --retry 3 --retry-delay 10 --max-time 60 "$url" || true
+            echo
+            for attesa in $(seq 1 15); do
+              sleep 20
+              s=$(curl -fsS --retry 3 --retry-delay 5 --max-time 30 "$url&stato=1" || echo '{}')
+              echo "$s"
+              case "$s" in *'"oggi":"intero"'*) echo "Il report di oggi c'è, intero."; exit 0 ;; esac
+              case "$s" in *'"inCorso":true'*) ;; *) break ;; esac
+            done
+            case "$s" in *'"riprova":false'*) break ;; esac
+            sleep 45
+          done
+          echo "::error::Il report di oggi non è intero. Il motivo si legge in RADAR, nella pagina Oggi."
+          exit 1

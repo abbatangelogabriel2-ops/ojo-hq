@@ -31,12 +31,14 @@ Se hai collegato GitHub a Claude, lo carica Claude. Altrimenti:
 
 3. **Deploy**. Avrai un indirizzo tipo `ojo-hq.vercel.app`.
 
-## 4. Il motore di RADAR (GitHub Actions)
-1. console.anthropic.com → **API Keys → Create Key**. Carica 10–20 € di credito (Billing).
-2. GitHub, nel repository: **Settings → Secrets and variables → Actions → New repository secret**. Aggiungi:
-   `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (scrivi `mailto:` + la tua email).
-3. Scheda **Actions** → se chiede, abilita i workflow → **RADAR report del giorno → Run workflow**. Il primo report arriva in 3–5 minuti.
-   Poi parte da solo ogni giorno verso le 12:20 ed è pronto entro le 13. Gli allarmi girano ogni 3 ore, i promemoria ogni ora.
+## 4. Il motore di RADAR
+1. console.anthropic.com → **API Keys → Create Key**. Carica 10–20 € di credito (Billing) e metti lì un tetto di spesa.
+2. REGIA → **Altro → Stato**: incolla la chiave. Resta sul server, nessuno la può rileggere.
+3. RADAR → **Fai il primo report adesso**. Arriva in 3–5 minuti; poi esce da solo ogni giorno, entro le 13.
+
+Come lavora: tre passi (ricerca, report, idee), ognuno salvato appena finito. Se uno non riesce riparte solo quello, e se dopo le 13 il report manca arriva una notifica con il motivo. Un trend entra solo se c'è una pagina da aprire che lo dimostra.
+Chi lo fa partire: Vercel (`vercel.json`, crons) a cinque orari, ogni giro dei promemoria, e GitHub (`radar-report.yml`), che diventa rosso se il report di oggi non è intero. Tutti usano solo l'indirizzo: se il report c'è già non succede niente.
+Per la Squadra servono i secrets su GitHub (**Settings → Secrets and variables → Actions**): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (scrivi `mailto:` + la tua email).
 
 Facoltativi (più dati per RADAR, anche dopo):
 - `YOUTUBE_API_KEY`: gratis da console.cloud.google.com (YouTube Data API v3).
@@ -56,7 +58,7 @@ Poi in chat: «com'è andato il mese?», «aggiungi un appuntamento con un clien
 
 ## Costi
 - Supabase, Vercel, GitHub: 0 €.
-- RADAR con Claude: circa 0,15–0,50 € al giorno tra report e allarmi, quindi 5–15 € al mese.
+- RADAR con Claude: circa 0,50–0,70 € a report, più gli allarmi. Il conto vero si legge in RADAR → Fonti e in REGIA → Crediti AI; i piani Claude Max e Ultra comprendono crediti API da richiedere in claude.ai → Impostazioni → Fatturazione.
 - Apify: 0 € finché resti nei 5 $ gratuiti. In tutto resti sotto i 50 € al mese.
 - Il costo di ogni report lo vedi in RADAR → Fonti, e i crediti Claude scendono da soli in REGIA → Crediti AI.
 
