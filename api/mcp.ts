@@ -157,7 +157,7 @@ export const TOOLS: Tool[] = [
       if (!rep) return "Nessun report ancora.";
       const [{ data: trends }, { data: ideas }, { data: lessons }, { data: alerts }] = await Promise.all([
         c.from("trends").select("niche,title,why,how_to_use,heat,links").eq("date", rep.date).order("heat", { ascending: false }),
-        c.from("ideas").select("for_whom,title,hook,format,script").eq("date", rep.date),
+        c.from("ideas").select("for_whom,title,hook,format,script").eq("date", rep.date).order("created_at"), // dalla più forte alla meno forte
         c.from("lessons").select("title,body,method_update").eq("date", rep.date),
         c.from("alerts").select("title,body,created_at").gte("created_at", new Date(Date.now() - 864e5).toISOString()),
       ]);

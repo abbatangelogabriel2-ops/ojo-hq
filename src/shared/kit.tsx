@@ -78,6 +78,9 @@ export function useList<T = Row>(table: string, opts: ListOpts = {}) {
   return { rows: rows ?? [], loading: rows === null, err, reload: load };
 }
 
+/** Un gancio tra virgolette, una volta sola: se le ha già dentro non se ne aggiungono altre. */
+export const traVirgolette = (s?: string | null) => { const t = String(s ?? "").trim(); return /[«»]/.test(t) ? t : `«${t}»`; };
+
 // ───── pezzi di interfaccia ─────
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   // L'ascolto parte una volta sola: se si riattaccasse a ogni ridisegno, il cambio di pagina lo salterebbe.

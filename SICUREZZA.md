@@ -10,7 +10,7 @@ Primo controllo il 13 dicembre 2026, secondo il 22 dicembre 2026 (in fondo). Qui
 - **Link.** Indirizzi, numeri e nomi profilo che arrivano dal database (anche da RADAR, che legge il web) vengono ripuliti: nei link passano solo `http` e `https`.
 - **Pagine.** Il sito manda intestazioni che vietano codice esterno, l'inserimento in altre pagine e i collegamenti verso server diversi da Supabase (`vercel.json`).
 - **Collegamento a Claude** (`/api/mcp`). Serve una chiave di almeno 24 caratteri, altrimenti resta chiuso. Ogni dato in ingresso viene controllato (tipo, lunghezza, valori ammessi). Non esistono strumenti che cancellano. Se un nome corrisponde a più clienti, si ferma e chiede.
-- **RADAR.** Quello che legge in rete è trattato come informazione, non come ordine. I link che salva sono solo `https` e li mette il programma, presi dalle pagine trovate dalla ricerca: il modello può solo indicarne il numero, non scrivere un indirizzo.
+- **RADAR.** Quello che legge in rete è trattato come informazione, non come ordine. Delle note dei clienti gli arriva solo ciò che serve per un'idea: le frasi su soldi, preventivi e consegne restano in REGIA, e un'idea per un cliente che ne parla viene scartata. I link che salva sono solo `https` e li mette il programma, presi dalle pagine trovate dalla ricerca: il modello può solo indicarne il numero, non scrivere un indirizzo.
 - **Demo dell'agente** (`/demo/`). È pubblica apposta, ma è scritta a mano e gira solo nel telefono di chi la apre: non chiama nessun servizio, non costa niente, non tocca nessun dato.
 - **Motori automatici** (GitHub Actions). Possono solo leggere il codice. Le azioni usate sono fissate a una versione precisa.
 

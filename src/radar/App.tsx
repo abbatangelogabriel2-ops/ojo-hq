@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { currentRole, db, DEMO, refresh, supabase, type Row } from "../shared/db";
 import {
-  DemoBanner, enablePush, faceId, FaceIdGate, fmtDay, go, icons, Login, Sheet, Tabs, toast, Toaster, today, useList, useRoute, useSession, Vote, ExtLink, handle,
+  DemoBanner, enablePush, faceId, FaceIdGate, fmtDay, go, icons, Login, Sheet, Tabs, toast, Toaster, today, traVirgolette, useList, useRoute, useSession, Vote, ExtLink, handle,
 } from "../shared/kit";
 import { Quadrante } from "../shared/grafici";
 
@@ -115,7 +115,7 @@ function Today() {
 function Pagina({ l }: { l: any }) {
   const url = String(l?.url ?? l ?? "");
   let sito = ""; try { sito = new URL(url).hostname.replace(/^www\./, ""); } catch { /* indirizzo strano: si mostra com'è */ }
-  return <p className="small" style={{ margin: "6px 0 12px" }}><ExtLink url={url}>{l?.title || url}</ExtLink><br /><span className="mute">{[sito, l?.data && fmtDay(l.data)].filter(Boolean).join(", ")}</span></p>;
+  return <p className="small" style={{ margin: "6px 0 12px" }}><ExtLink url={url}>{l?.title || url}</ExtLink><br /><span className="mute">{[sito, l?.data ? fmtDay(l.data) + (l.data.slice(0, 4) === today().slice(0, 4) ? "" : " " + l.data.slice(0, 4)) : "senza data"].filter(Boolean).join(", ")}</span></p>;
 }
 
 function Ideas() {
@@ -146,7 +146,7 @@ function Ideas() {
             <div className="grow">
               <span className="pill v">{i.for_whom ?? "Per te"}</span> <span className="small mute" style={{ marginLeft: 6 }}>{[fmtDay(i.date), i.format].filter(Boolean).join(", ")}</span>
               <div className="t-title" style={{ marginTop: 12 }}>{i.title}</div>
-              {i.hook && <div className="sub" style={{ whiteSpace: "normal", fontSize: 15, marginTop: 7 }}>«{i.hook}»</div>}
+              {i.hook && <div className="sub" style={{ whiteSpace: "normal", fontSize: 15, marginTop: 7 }}>{traVirgolette(i.hook)}</div>}
             </div>
           </button>
           <div className="flex between mt">
@@ -158,7 +158,7 @@ function Ideas() {
       {sel && (
         <Sheet title={sel.title} onClose={() => setSel(null)}>
           <span className="pill v">{sel.for_whom ?? "Per te"}</span> <span className="small mute">{sel.format}</span>
-          {sel.hook && <><div className="t-label mt">Gancio</div><p>«{sel.hook}»</p></>}
+          {sel.hook && <><div className="t-label mt">Gancio</div><p>{traVirgolette(sel.hook)}</p></>}
           {sel.script && <><div className="t-label">Scaletta</div><p className="prose">{sel.script}</p></>}
           <button className="btn block" onClick={() => { navigator.clipboard?.writeText([sel.title, sel.hook, sel.script].filter(Boolean).join("\n\n")); toast("Copiata"); }}>Copia</button>
           {!sel.sent_to_regia && <button className="btn primary block mt" onClick={() => send(sel)}>Manda in REGIA</button>}

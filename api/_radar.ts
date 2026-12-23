@@ -6,8 +6,8 @@ import { randomUUID } from "node:crypto";
 import { jsonrepair } from "jsonrepair";
 import { anthropicKey, type Db, messaggio } from "./_ai.js";
 import { sendPush } from "./_push.js";
-import { cut, type Fonte, giornoFonte, googleTrends, raccogli, reddit, rome, safeLinks } from "./_radar_fonti.js";
-import { type Contesto, FINISCI, GUARD, ISTRUZIONI, richiestaIdee, richiestaReport, richiestaRicerca, SALVA_IDEE, SALVA_REPORT } from "./_radar_testi.js";
+import { cut, type Fonte, giornoFonte, googleTrends, linkPerApp, pagineGiuste, raccogli, reddit, rome, safeLinks } from "./_radar_fonti.js";
+import { affariPrivati, type Contesto, FINISCI, GUARD, ISTRUZIONI, richiestaIdee, richiestaReport, richiestaRicerca, SALVA_IDEE, SALVA_REPORT } from "./_radar_testi.js";
 
 const MODEL = () => process.env.RADAR_MODEL || "claude-sonnet-5-5";
 const NICCHIE = ["ai_creator", "attivita_locali", "meme_magliette", "marketing"];
@@ -39,7 +39,7 @@ async function perche(res: Response): Promise<Guasto> {
 interface Risposta { text: string; stop: string; input: any; citate: Fonte[]; trovate: Fonte[] }
 async function claude(o: {
   system: string; prompt: string; maxTokens: number; searches: number; deadline: number; paga: (eur: number) => Promise<unknown>;
-  finisci?: string; tool?: { name: string; description: string; input_schema: any };
+  finisci?: string; segnaPagine?: boolean; tool?: { name: string; description: string; input_schema: any };
 }): Promise<Risposta> {
   const key = await anthropicKey();
   if (!key) throw new Guasto("manca la chiave di Claude. Si mette in REGIA, Altro, Stato", "serve_te", true);
@@ -70,7 +70,10 @@ async function claude(o: {
       if (b.type === "web_search_tool_result" && Array.isArray(b.content)) for (const p of b.content) if (p?.url) r.trovate.push({ title: p.title, url: p.url, data: giornoFonte(p.page_age) });
       if (b.type !== "text") continue;
       r.text += b.text;
-      for (const c of b.citations ?? []) if (c.url) r.citate.push({ title: c.title, url: c.url });
+      // Ogni citazione resta attaccata alla frase che dimostra: chi scrive il report vede da quale pagina viene ogni fatto, e non deve indovinarla dal titolo.
+      const citate = (b.citations ?? []).filter((c: any) => c?.url);
+      for (const c of citate) r.citate.push({ title: c.title, url: c.url, dice: c.cited_text });
+      if (o.segnaPagine) r.text += [...new Set(citate.map((c: any) => `⟦${c.url}⟧`))].join("");
     }
     r.stop = String(j.stop_reason ?? "");
     if (r.stop === "pause_turn") { messages.push({ role: "assistant", content: pezzi }); continue; }
@@ -134,7 +137,7 @@ interface Lavoro {
   eur: number; stop: string[]; guasto: string | null; serveTe: boolean; avvisato: number;
   ricerca?: { testo: string; fonti: Fonte[]; usate: string[]; conteggi: Record<string, number>; intera: boolean };
   report?: { summary: string; trends: { id: string; niche: string; title: string; why: string; how_to_use: string }[]; scartati: number; persi: string[] };
-  idee?: { salvate: number; persi: string[] };
+  idee?: { salvate: number; persi: string[]; private?: number };
 }
 const prossimo = (l: Lavoro): Passo | null => (!l.ricerca ? "ricerca" : !l.report ? "report" : !l.idee ? "idee" : null);
 const finiti = (l: Lavoro, p: Passo) => (l.prove[p] ?? 0) >= TENTATIVI[p] || l.vuoti >= VUOTI;
@@ -155,7 +158,7 @@ async function contesto(db: Db, giorno: string): Promise<Contesto> {
   const mese = fa(30);
   const [cfg, numeri, cl, tv, iv, lv, wa, rt, fo] = await Promise.all([
     leggi(db, "radar"), leggi(db, "profilo_numeri"),
-    db.from("clients").select("id,name,business,instagram,notes,next_step").in("stage", ["attivo", "chiuso"]),
+    db.from("clients").select("id,name,business,stage,notes").in("stage", ["attivo", "chiuso"]),
     db.from("trends").select("title,niche,vote").gte("date", mese).not("vote", "is", null),
     db.from("ideas").select("title,for_whom,format,vote,sent_to_regia").gte("date", mese).or("vote.not.is.null,sent_to_regia.eq.true"),
     db.from("lessons").select("title,vote,method_status").gte("date", mese),
@@ -176,17 +179,23 @@ async function passoRicerca({ db, l, deadline, paga }: Giro) {
   const c = await contesto(db, l.data);
   const r = await raccogli(c.cfg);
   if (r.mio?.followers != null) await db.from("social_stats").upsert({ account: r.mio.username ?? "gab.riel.it", date: l.data, followers: r.mio.followers });
-  const a = await claude({ system: ISTRUZIONI, prompt: richiestaRicerca(l.data, c, r.dati), searches: (l.prove.ricerca ?? 1) > 1 ? 6 : 9, maxTokens: 16000, finisci: FINISCI, deadline, paga });
+  const quante = (l.prove.ricerca ?? 1) > 1 ? 6 : 9;
+  const a = await claude({ system: ISTRUZIONI, prompt: richiestaRicerca(l.data, c, r.dati, rome().ora, quante), searches: quante, maxTokens: 16000, finisci: FINISCI, segnaPagine: true, deadline, paga });
   l.stop.push("ricerca " + a.stop);
   const testo = a.text.trim(), intera = a.stop !== "max_tokens";
-  if (testo.length < 800) throw new Guasto("è tornata quasi vuota");
+  if (testo.replace(/⟦[^⟧]*⟧/g, "").length < 800) throw new Guasto("è tornata quasi vuota");
   // Tagliata anche dopo due riprese: si rifà. All'ultimo tentativo meglio appunti a metà che un giorno senza idee, ma lo si dice.
   if (!intera && (l.prove.ricerca ?? 0) < TENTATIVI.ricerca) throw new Guasto("si è fermata a metà");
   // In cima le pagine che Claude cita negli appunti (con la data trovata dalla ricerca), poi la valle, poi il resto.
+  // L'elenco è lungo apposta: a 90 restavano fuori le pagine delle ultime ricerche.
   const data = new Map(a.trovate.map((f) => [f.url, f.data ?? null]));
-  const fonti = safeLinks([...a.citate.map((f) => ({ ...f, data: data.get(f.url) ?? null })), ...r.fonti.slice(0, 30), ...a.trovate, ...r.fonti.slice(30)], 90);
+  const dice = new Map<string, string[]>();
+  for (const f of a.citate) { const g = dice.get(f.url) ?? []; if (f.dice && g.length < 2 && !g.includes(f.dice)) g.push(f.dice); dice.set(f.url, g); }
+  const fonti = safeLinks([...a.citate.map((f) => ({ ...f, data: data.get(f.url) ?? null, dice: dice.get(f.url)!.join(" … ") })), ...r.fonti.slice(0, 30), ...a.trovate, ...r.fonti.slice(30)], 200);
   if (!fonti.length) throw new Guasto("non ha trovato nessuna pagina da cui partire");
-  l.ricerca = { testo: testo.slice(0, 18000), fonti, usate: [...r.usate, "Ricerca web Claude"], conteggi: r.conteggi, intera };
+  const numero = new Map(fonti.map((f, i) => [f.url, i + 1]));
+  const appunti = testo.replace(/⟦([^⟧]*)⟧/g, (_, url) => (numero.has(url) ? ` [p. ${numero.get(url)}]` : ""));
+  l.ricerca = { testo: appunti.slice(0, 20000), fonti, usate: [...r.usate, "Ricerca web Claude"], conteggi: r.conteggi, intera };
 }
 
 /** Le righe di oggi che si possono sostituire: né votate né già mandate in REGIA. */
@@ -215,14 +224,16 @@ async function sostituisci(db: Db, tab: "trends" | "ideas", giorno: string, righ
 
 async function passoReport({ db, l, deadline, paga }: Giro) {
   const c = await contesto(db, l.data), { testo, fonti, usate, conteggi } = l.ricerca!;
-  const a = await claude({ system: ISTRUZIONI, prompt: richiestaReport(l.data, c, testo, fonti), searches: 0, maxTokens: 12000, tool: SALVA_REPORT, deadline, paga });
+  const a = await claude({ system: ISTRUZIONI, prompt: richiestaReport(l.data, c, testo, fonti, rome().ora), searches: 0, maxTokens: 12000, tool: SALVA_REPORT, deadline, paga });
   l.stop.push("report " + a.stop);
   if (a.stop === "max_tokens") throw new Guasto("si è fermata a metà");
   const out: any = a.input ?? leggiJson(a.text);
   if (!out || !Array.isArray(out.trends) || !out.headline) throw new Guasto("è tornata in una forma sbagliata");
-  // I link li mette il programma, dai numeri delle pagine: così non possono essere inventati. Senza una pagina da aprire il trend non entra.
-  const tutti = out.trends.filter((t: any) => t?.title).slice(0, 14)
-    .map((t: any) => ({ ...t, links: safeLinks((Array.isArray(t.fonti) ? t.fonti : []).map((n: any) => fonti[Number(n) - 1]).filter(Boolean), 3) }));
+  // I link li mette il programma, dai numeri delle pagine: così non possono essere inventati. Senza una pagina da aprire, o se la pagina parla d'altro, il trend non entra.
+  const tutti = out.trends.filter((t: any) => t?.title).slice(0, 14).map((t: any) => {
+    const scelte: Fonte[] = (Array.isArray(t.fonti) ? t.fonti : []).map((n: any) => fonti[Number(n) - 1]).filter(Boolean);
+    return { ...t, links: linkPerApp(pagineGiuste(t, scelte, fonti, l.data), 3) };
+  });
   const buoni = tutti.filter((t: any) => t.links.length);
   if (buoni.length < minimo(l, "report", MIN_TREND)) throw new Guasto(`solo ${buoni.length} trend su ${tutti.length} hanno una pagina che li dimostra`);
   // Se il modello ha usato una scala da 1 a 10, la riporto a 100.
@@ -244,7 +255,7 @@ async function passoReport({ db, l, deadline, paga }: Giro) {
   if (out.alert?.title) {
     const { data: gia } = await db.from("alerts").select("id").eq("title", cut(out.alert.title, 200)).limit(1);
     if (!gia?.length) {
-      await db.from("alerts").insert({ title: cut(out.alert.title, 200), body: cut(out.alert.body, 1000), links: safeLinks((Array.isArray(out.alert.fonti) ? out.alert.fonti : []).map((n: any) => fonti[Number(n) - 1]).filter(Boolean), 3) });
+      await db.from("alerts").insert({ title: cut(out.alert.title, 200), body: cut(out.alert.body, 1000), links: linkPerApp((Array.isArray(out.alert.fonti) ? out.alert.fonti : []).map((n: any) => fonti[Number(n) - 1]).filter(Boolean), 3) });
       await sendPush(db, { title: "🔥 " + cut(out.alert.title, 60), body: cut(out.alert.body, 160), url: "./#/allarmi", tag: "radar-alert" }, { app: "radar", roles: ["admin"] });
     }
   }
@@ -266,21 +277,25 @@ async function unaLezione(db: Db, giorno: string, lezione: any) {
 
 async function passoIdee({ db, l, deadline, paga }: Giro) {
   const c = await contesto(db, l.data), { trends, summary } = l.report!;
-  const a = await claude({ system: ISTRUZIONI, prompt: richiestaIdee(l.data, c, trends, summary), searches: 0, maxTokens: 14000, tool: SALVA_IDEE, deadline, paga });
+  const a = await claude({ system: ISTRUZIONI, prompt: richiestaIdee(l.data, c, trends, summary, rome().ora), searches: 0, maxTokens: 14000, tool: SALVA_IDEE, deadline, paga });
   l.stop.push("idee " + a.stop);
   const out: any = a.input ?? leggiJson(a.text);
-  const idee = (Array.isArray(out?.ideas) ? out.ideas : []).filter((i: any) => i?.title && i?.script).slice(0, 20);
+  const complete = (Array.isArray(out?.ideas) ? out.ideas : []).filter((i: any) => i?.title && i?.script).slice(0, 20);
+  // Un'idea per un cliente la può vedere il cliente: se parla dei conti tra lui e Gabriel non esce, anche se le istruzioni non sono bastate.
+  const idee = complete.filter((i: any) => !affariPrivati(i));
   if (idee.length < minimo(l, "idee", MIN_IDEE)) throw new Guasto(a.stop === "max_tokens" ? "si è fermata a metà" : "non ha dato idee complete");
   const { nuove, persi } = await sostituisci(db, "ideas", l.data, idee.map((i: any) => {
-    const cl = c.clienti.find((x: any) => i.client_name && x.name.toLowerCase() === String(i.client_name).toLowerCase());
+    // L'AI a volte scrive la persona, a volte l'attività: nell'app il cliente deve avere un nome solo, quello di REGIA.
+    const chi = [i.client_name, i.for_whom].map((n) => String(n ?? "").trim().toLowerCase()).filter((n) => n.length > 2);
+    const cl = c.clienti.find((x: any) => chi.some((n) => `${x.name} ${x.business ?? ""}`.toLowerCase().includes(n)));
     return {
-      date: l.data, client_id: cl?.id ?? null, for_whom: cut(i.for_whom ?? cl?.name ?? "@gab.riel.it", 120), title: cut(i.title, 200), hook: cut(i.hook, 500), format: cut(i.format, 80),
+      date: l.data, client_id: cl?.id ?? null, for_whom: cut(cl?.name ?? i.for_whom ?? "@gab.riel.it", 120), title: cut(i.title, 200), hook: cut(i.hook, 500), format: cut(i.format, 80),
       script: cut((i.trend_name ? "Trend: " + i.trend_name + "\n" : "") + String(i.script ?? ""), 3500), trend_id: Number.isInteger(i.trend_index) ? trends[i.trend_index]?.id ?? null : null,
     };
   }), Math.min(MIN_IDEE, idee.length), "le idee");
   const candidati = (Array.isArray(out.candidati) ? out.candidati : []).slice(0, 20).map((x: any) => ({ idea: cut(x?.idea, 300), traccia: cut(x?.traccia, 20), verdetto: cut(x?.verdetto, 20), motivo: cut(x?.motivo, 200) }));
   await db.from("radar_reports").update({ cost_eur: Number(l.eur.toFixed(3)), raw: { counts: l.ricerca!.conteggi, pagine: l.ricerca!.fonti.length, candidati } }).eq("date", l.data);
-  l.idee = { salvate: nuove.filter(Boolean).length, persi };
+  l.idee = { salvate: nuove.filter(Boolean).length, persi, private: complete.length - idee.length };
 }
 
 const maiuscola = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -366,6 +381,7 @@ export async function report(db: Db, o: { force?: boolean; continua?: boolean; d
   const note = [
     !lav.ricerca!.intera && "la ricerca si è fermata a metà",
     lav.report!.scartati > 0 && `${lav.report!.scartati} trend scartati perché nessuna pagina li dimostrava`,
+    (lav.idee!.private ?? 0) > 0 && `${lav.idee!.private} idee per i clienti scartate perché parlavano dei tuoi conti con loro`,
     persi.length > 0 && `${persi.length} righe non salvate (${persi[0]})`,
   ].filter(Boolean).join("; ");
   const esito = { trend: lav.report!.trends.length, idee: lav.idee!.salvate, costo: Number(lav.eur.toFixed(3)) };
@@ -408,7 +424,7 @@ Puoi fare qualche ricerca web per verificare. Rispondi solo con <json>{"alerts":
   const lista = (Array.isArray(out.alerts) ? out.alerts : []).slice(0, 2);
   for (const a of lista) {
     if (!a?.title) continue;
-    await db.from("alerts").insert({ niche: NICCHIE.includes(a.niche) ? a.niche : null, title: cut(a.title, 200), body: cut(a.body, 1000), links: safeLinks([...citate, ...trovate], 3) });
+    await db.from("alerts").insert({ niche: NICCHIE.includes(a.niche) ? a.niche : null, title: cut(a.title, 200), body: cut(a.body, 1000), links: linkPerApp([...citate, ...trovate], 3) });
     await sendPush(db, { title: "🔥 " + cut(a.title, 60), body: cut(a.body, 160), url: "./#/allarmi", tag: "radar-alert" }, { app: "radar", roles: ["admin"] });
   }
   return { fatto: true, allarmi: lista.length, costo: Number(eur.toFixed(3)) };

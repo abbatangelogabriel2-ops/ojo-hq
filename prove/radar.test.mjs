@@ -6,7 +6,8 @@ import { chiama, fintoDb } from "./finto.mjs";
 process.env.SUPABASE_URL = "http://finto.local";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "finta-per-le-prove";
 const { report, allarmi, statoGiro } = await import("../api/_radar.ts");
-const { giornoFonte, notizieValle, perEsteso, pulito, raccogli, safeLinks } = await import("../api/_radar_fonti.ts");
+const { giornoFonte, notizieValle, pagineGiuste, paesiIn, perEsteso, pulito, raccogli, rome, safeLinks } = await import("../api/_radar_fonti.ts");
+const { affariPrivati, senzaSoldi } = await import("../api/_radar_testi.ts");
 const { default: promemoria } = await import("../api/promemoria.ts");
 
 const G = "11111111-1111-4111-8111-111111111111", OGGI = "2027-01-12", MEZZOGIORNO = "2027-01-12T11:30:00Z"; // a Roma le 12:30
@@ -173,3 +174,49 @@ test("date delle pagine e giorno scritto per esteso", () => {
   const ora = Date.parse("2026-12-23T12:00:00Z"); for (const [a, b] of [["December 22, 2026", "2026-12-22"], ["3 days ago", "2026-12-20"], ["an hour ago", "2026-12-23"], ["yesterday", "2026-12-22"], ["Wed, 23 Dec 2026 10:32:16 +0000", "2026-12-23"], ["", null], ["boh", null], ["December 1, 2099", null], [null, null]]) assert.equal(giornoFonte(a, ora), b, String(a));
   assert.equal(perEsteso("2026-12-23"), "mercoledì 23 dicembre 2026"); assert.equal(perEsteso("2026-12-31", 1), "venerdì 1 gennaio 2027");
 });
+
+// ───── difetti trovati leggendo il primo report vero ─────
+// Clienti, prezzi e ganci qui sotto sono inventati: hanno solo la stessa forma di quelli veri. Il deposito non deve contenere dati dei clienti.
+const REGIA = [
+  { id: "vivaio", name: "Rosa Esempio", business: "Vivaio Esempio, Paesino", stage: "attivo", notes: "Un reel a settimana, niente AI. 111 € al mese, da pagare entro il 5.", next_step: "Farsi pagare gennaio" },
+  { id: "palestra", name: "Palestra Esempio", business: "Palestra, Paesone", stage: "attivo", notes: "Livelli 111 / 222 / 1.333 € al mese. Garanzia: se un'uscita non va bene, la seconda la paga lui. Abbonamento del treno da mettere nei costi.", next_step: "Mandare i 3 preventivi" },
+  { id: "cantante", name: "Cantante Esempio", business: "Videoclip", stage: "chiuso", notes: "", next_step: "Incassare la seconda rata da 44 €, poi mandare il file" },
+];
+const FINTE = {
+  palestra: { client_name: "Palestra Esempio", for_whom: "Palestra Esempio", title: "Carosello: tre livelli, tre risultati", hook: "«111, 222 o 1.333 €: cosa cambia per la tua palestra?»", format: "Carosello 6 slide", script: "Slide 5: la garanzia. Perché oggi: i 3 preventivi vanno mandati." },
+  cantante: { client_name: "Cantante Esempio", for_whom: "Cantante Esempio", title: "Dietro le quinte per chiudere il pagamento", hook: "«3 minuti di video.»", format: "Reel 20s", script: "la seconda rata da 44 € è da incassare" },
+  fabbrica: { client_name: "Fabbrica Esempio", for_whom: "Fabbrica Esempio", title: "Video 1 (versione per approvazione)", hook: "«Ordine 1. Sta per partire.»", format: "Reel 20s", script: "Perché oggi: il video 1 è in attesa di approvazione" },
+  vivaio: { client_name: null, for_whom: "Vivaio Esempio", title: "Carosello «5 fiori per l'inverno»", hook: "«Ciclamino o erica? Sbagli quasi sempre.»", format: "Carosello 6 slide", script: "Slide 1: la pianta. Lo mandano a: la mamma che compra una pianta." },
+};
+test("i conti tra Gabriel e i clienti non finiscono in un'idea: né letti né scritti", async () => {
+  assert.equal(senzaSoldi(REGIA[1].notes), ""); assert.equal(senzaSoldi(REGIA[0].notes), "Un reel a settimana, niente AI.");
+  assert.deepEqual(Object.entries(FINTE).map(([k, i]) => [k, affariPrivati(i)]), [["palestra", true], ["cantante", true], ["fabbrica", true], ["vivaio", false]]);
+  assert.equal(affariPrivati({ for_whom: "@gab.riel.it", title: "Un agente AI da 100 €", script: "prezzi miei" }), false, "nei suoi contenuti i suoi prezzi li può dire");
+  const db = archivio({ clients: REGIA }); const idee = leIdee(5); idee.content[0].input.ideas.push(...Object.values(FINTE)); claude(ricerca(), ilReport(), idee);
+  assert.equal((await giro(db)).idee, 6); for (const d of domande) assert.doesNotMatch(d.messages[0].content, /111|1\.333|44 €|del treno|seconda rata|3 preventivi|Farsi pagare/);
+  assert.match(domande[2].messages[0].content, /Rosa Esempio.+niente AI/); assert.doesNotMatch(domande[2].messages[0].content, /Cantante Esempio/, "chi ha un lavoro chiuso non ha bisogno di un'idea al giorno");
+  const ultima = db.T.ideas.at(-1); assert.equal(ultima.for_whom, "Rosa Esempio", "il nome è quello di REGIA"); assert.equal(ultima.client_id, "vivaio"); assert.match((await statoGiro(db)).nota, /3 idee per i clienti scartate/);
+});
+const TIRANO = { niche: "attivita_locali", title: "Tirano da Favola: Babbo Natale e Grinch in pista", why: "Pista di pattinaggio in piazza Marinoni. Oggi alle 15 Babbo Natale e il Grinch." };
+const BORMIO = { title: "Mercatini di Natale a Bormio - Bormio", url: "https://www.bormio.eu/it/eventi/mercatini-di-natale-a-bormio", data: "2026-12-23" }, VECCHIA = { title: "Eventi natalizi da non perdere a Bormio e dintorni", url: "https://intornotirano.it/articoli/eventi-natalizi-da-non-perdere-a-bormio-e-dintorni", data: null };
+const TSN = { title: "Tirano da favola: il Natale entra nel vivo", url: "https://radiotsn.tv/2026/12/18/tirano-da-favola/", data: "2026-12-18", dice: "Mercoledì 23 dicembre, dalle 15:00, i più piccoli potranno pattinare con Babbo Natale e il Grinch" };
+test("un fatto della valle vuole una pagina che parli di quel paese e di quest'anno", () => {
+  const G23 = "2026-12-23"; assert.deepEqual(pagineGiuste(TIRANO, [BORMIO, VECCHIA], [BORMIO, VECCHIA], G23), [], "due pagine su Bormio non dimostrano un fatto di Tirano");
+  assert.deepEqual(pagineGiuste(TIRANO, [BORMIO, VECCHIA], [BORMIO, VECCHIA, TSN], G23), [TSN], "se quella giusta c'è, il programma la trova da solo"); assert.deepEqual(pagineGiuste(TIRANO, [TSN, BORMIO], [], G23), [TSN]);
+  const scorso = { title: "Pista di ghiaccio a Tirano 2025", url: "https://x.it/pista-tirano-2025", data: null }; assert.deepEqual(pagineGiuste(TIRANO, [scorso], [scorso], G23), []); assert.deepEqual(pagineGiuste(TIRANO, [{ ...TSN, url: "https://radiotsn.tv/2025/12/18/tirano-da-favola/", data: "2025-12-18" }], [], G23), [], "l'articolo dell'anno prima, con lo stesso titolo, non vale");
+  const calendario = { title: "Segui gli eventi in Valtellina", url: "https://calendario.it/eventi", data: "2025-07-05", dice: "Tirano da favola dal 28/11 al 06/01, mar 22/12/2026" }; assert.deepEqual(pagineGiuste(TIRANO, [calendario], [], G23), [calendario], "un calendario nato l'anno scorso ma aggiornato a oggi vale"); assert.deepEqual(pagineGiuste(TIRANO, [{ ...calendario, dice: "Tirano da favola" }], [], G23), []);
+  assert.deepEqual(pagineGiuste(TIRANO, [{ title: "Tirano, il programma di dicembre 2026", url: "https://x.it/t", data: null }], [], "2027-01-03").length, 1, "a gennaio valgono ancora le pagine dell'anno appena finito");
+  const pane = { title: "Caro pane, i panificatori sondriesi", url: "https://v.it/caro-pane", data: "2026-12-22" }; assert.deepEqual(pagineGiuste({ niche: "attivita_locali", title: "Caro pane e panificatori della valle" }, [pane], [], G23), [pane]);
+  const mondo = { title: "TikTok Trends This Week", url: "https://virlo.ai/trends", data: G23 }; assert.deepEqual(pagineGiuste({ niche: "meme_magliette", title: "Film del momento a Tirano" }, [mondo], [], G23), [mondo], "il controllo sul paese vale per i fatti della valle");
+  assert.deepEqual(paesiIn("Da Poschiavo a Santa Caterina Valfurva, e il Lago di Ponte"), ["valposchiavo", "valfurva"]);
+});
+test("ogni frase degli appunti porta il numero della sua pagina, e anche le ultime ricerche restano nell'elenco", async () => {
+  const cita = (text, url, dice) => ({ type: "text", text, citations: [{ type: "web_search_result_location", url, title: "t", cited_text: dice }] });
+  const molte = pagine(118); for (const x of molte.content) x.page_age = "2 days ago"; molte.content.push({ type: "web_search_result", url: TSN.url, title: TSN.title, page_age: "December 18, 2026" });
+  const db = archivio(); mock.timers.setTime(Date.parse("2026-12-23T17:29:00Z")); claude(ricerca({ content: [molte, { type: "text", text: APPUNTI }, cita("Alle 15 il Grinch in pista a Tirano.", TSN.url, TSN.dice), cita(" Altro trend.", "https://pagina118.it/articolo", "frase")] }), ilReport([unTrend(0), unTrend(1), unTrend(2), { ...TIRANO, title: TIRANO.title, how_to_use: "x", heat: 60, region: "IT", fonti: [1] }, { ...unTrend(4), fonti: [118] }]), leIdee());
+  assert.equal((await giro(db)).trend, 5); const chiesto = domande[1].messages[0].content;
+  assert.match(chiesto, /Alle 15 il Grinch in pista a Tirano\. \[p\. 1\]/); assert.match(chiesto, /Altro trend\. \[p\. 2\]/); assert.doesNotMatch(chiesto, /⟦/); assert.match(chiesto, /1\. t \| radiotsn\.tv \| 2026-12-18 \| dice: «Mercoledì 23 dicembre/);
+  for (const d of domande) assert.match(d.messages[0].content, /mercoledì 23 dicembre 2026 \(2026-12-23\) e sono le 18:29/);
+  const t = db.T.trends.find((x) => x.title === TIRANO.title); assert.equal(t.links[0].url, TSN.url); assert.deepEqual(Object.keys(t.links[0]), ["title", "url", "data"], "la frase citata non va nell'app"); assert.match(db.T.trends.at(-1).links[0].url, /pagina11\d/, "la pagina 118 dell'elenco esiste ancora");
+});
+test("ora di Roma, anche a mezzanotte e con l'ora legale", () => { assert.deepEqual(rome(new Date("2026-12-23T17:29:00Z")), { date: "2026-12-23", hour: 18, ora: "18:29" }); assert.deepEqual(rome(new Date("2026-07-01T22:05:00Z")), { date: "2026-07-02", hour: 0, ora: "00:05" }); });

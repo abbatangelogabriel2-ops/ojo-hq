@@ -58,7 +58,7 @@ Poi in chat: «com'è andato il mese?», «aggiungi un appuntamento con un clien
 
 ## Costi
 - Supabase, Vercel, GitHub: 0 €.
-- RADAR con Claude: circa 0,50–0,70 € a report, più gli allarmi. Il conto vero si legge in RADAR → Fonti e in REGIA → Crediti AI; i piani Claude Max e Ultra comprendono crediti API da richiedere in claude.ai → Impostazioni → Fatturazione.
+- RADAR con Claude: circa 0,70 € a report (misurato il 23 dicembre 2026), più gli allarmi. Il conto vero si legge in RADAR → Fonti e in REGIA → Crediti AI; i piani Claude Max e Ultra comprendono crediti API da richiedere in claude.ai → Impostazioni → Fatturazione.
 - Apify: 0 € finché resti nei 5 $ gratuiti. In tutto resti sotto i 50 € al mese.
 - Il costo di ogni report lo vedi in RADAR → Fonti, e i crediti Claude scendono da soli in REGIA → Crediti AI.
 

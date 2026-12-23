@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { currentRole, db, DEMO, forgetProfile, myName, rememberedProfile, supabase, type Row } from "../shared/db";
 import {
   DemoBanner, enablePush, refreshPush, testPush, eur, faceId, FaceIdGate, fmtDay, fmtTime, go, icons, Login, monthEnd, Sheet, shiftMonth, Tabs, thisMonth, toast, Toaster,
-  today, useList, useRoute, useSession, ymd, handle, mailHref, telHref, waHref, Voce,
+  today, traVirgolette, useList, useRoute, useSession, ymd, handle, mailHref, telHref, waHref, Voce,
 } from "../shared/kit";
 import { Cresta, Sigla } from "../shared/grafici";
 import { daysSince, Messaggi, Piano, Rotta, RottaCard, toCall } from "./rotta";
@@ -213,7 +213,9 @@ function Home() {
   const { rows: tasks } = useList("tasks", { filters: [["status", "neq", "consegnato"]], order: "due", asc: true });
   const { rows: goals } = useList("goals", { filters: [["month", "eq", thisMonth()]] });
   const { rows: credits } = useList("credits");
-  const { rows: ideas } = useList("ideas", { filters: [["date", "eq", today()]], limit: 1 });
+  // RADAR salva le idee dalla più forte alla meno forte: qui va la prima che non hai ancora scartato o mandato in lavorazione.
+  const { rows: idee } = useList("ideas", { filters: [["date", "eq", today()]], order: "created_at", asc: true, limit: 20 });
+  const idea = (idee as any[]).find((i) => i.vote !== -1 && !i.sent_to_regia);
   const low = credits.filter((c: Row) => c.low_at != null && Number(c.balance) <= Number(c.low_at));
   const due = tasks.filter((t: Row) => t.due && t.due <= ymd(new Date(Date.now() + 3 * 864e5))).slice(0, 4);
   const h = new Date().getHours();
@@ -265,13 +267,13 @@ function Home() {
       <div className="rows">
         {due.length ? due.map((t: Row) => <TaskRow key={t.id} t={t} clients={clients} />) : <div className="empty">Nessuna scadenza nei prossimi 3 giorni.</div>}
       </div>
-      {ideas[0] && (
+      {idea && (
         <>
           <div className="t-h2">Idea di RADAR per oggi</div>
           <a className="card" style={{ display: "block", textDecoration: "none" }} href="../radar/#/idee">
-            <span className="pill v">{ideas[0].for_whom ?? "Per te"}</span>
-            <div className="t-title mt">{ideas[0].title}</div>
-            {ideas[0].hook && <div className="small mute" style={{ marginTop: 8 }}>«{ideas[0].hook}»</div>}
+            <span className="pill v">{idea.for_whom ?? "Per te"}</span>
+            <div className="t-title mt">{idea.title}</div>
+            {idea.hook && <div className="small mute" style={{ marginTop: 8 }}>{traVirgolette(idea.hook)}</div>}
           </a>
         </>
       )}

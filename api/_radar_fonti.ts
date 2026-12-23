@@ -2,15 +2,17 @@
 // Ogni fonte restituisce due cose: i dati da leggere e le pagine da aprire, con la data. Nessuna fonte ferma le altre.
 // Il nome inizia con "_": Vercel non lo espone come indirizzo.
 
-export type Fonte = { title: string; url: string; data?: string | null };
+/** «dice»: la frase della pagina che la ricerca ha citato. Serve a scegliere la pagina giusta, nell'app non si vede. */
+export type Fonte = { title: string; url: string; data?: string | null; dice?: string };
 
 export const cut = (s: unknown, n: number) => String(s ?? "").slice(0, n);
 
 export function rome(d = new Date()) {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false,
+    timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
   }).formatToParts(d).map((x) => [x.type, x.value]));
-  return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) % 24 };
+  const hour = Number(p.hour) % 24;
+  return { date: `${p.year}-${p.month}-${p.day}`, hour, ora: `${String(hour).padStart(2, "0")}:${p.minute}` };
 }
 
 /** «mercoledì 23 dicembre 2026»: scritto per esteso, così nessuno chiama vigilia il 23. */
@@ -39,12 +41,51 @@ export function safeLinks(list: unknown, max = 8): Fonte[] {
     try { if (new URL(url).protocol !== "https:") continue; } catch { continue; }
     if (out.some((o) => o.url === url)) continue;
     const data = typeof (l as any)?.data === "string" && /^\d{4}-\d{2}-\d{2}$/.test((l as any).data) ? (l as any).data : null;
-    out.push({ title: cut((typeof l === "object" && (l as any)?.title) || "", 200), url, data });
+    const dice = cut((l as any)?.dice, 320).trim();
+    out.push({ title: cut((typeof l === "object" && (l as any)?.title) || "", 200), url, data, ...(dice ? { dice } : {}) });
     if (out.length >= max) break;
   }
   return out;
 }
+/** Quello che si salva nell'app: titolo, indirizzo e giorno. La frase citata resta al motore. */
+export const linkPerApp = (list: unknown, max: number) => safeLinks(list, max).map(({ title, url, data }) => ({ title, url, data }));
 export const sito = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };
+
+// ───── la pagina parla davvero di quel fatto? ─────
+// I paesi della valle, con i modi in cui si trovano scritti. Mancano apposta quelli che sono anche parole comuni.
+const PAESI: string[][] = [
+  ["tirano"], ["sondrio"], ["morbegno"], ["bormio"], ["livigno"], ["valposchiavo", "poschiavo"], ["aprica"], ["teglio"], ["grosio"], ["grosotto"], ["chiavenna"], ["madesimo"], ["campodolcino"],
+  ["valmalenco", "chiesa in valmalenco", "caspoggio", "lanzada"], ["valfurva", "santa caterina valfurva"], ["valdidentro"], ["valdisotto"], ["ponte in valtellina"], ["montagna in valtellina"], ["villa di tirano"], ["bianzone"],
+  ["castione andevenno"], ["berbenno"], ["ardenno"], ["talamona"], ["delebio"], ["traona"], ["colico"], ["novate mezzola"], ["samolaco"], ["val masino", "valmasino"], ["cosio valtellino"], ["albosaggia"],
+];
+const semplice = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+export const paesiIn = (s: string) => { const t = ` ${semplice(s)} `; return PAESI.filter((modi) => modi.some((m) => t.includes(` ${m} `))).map(([nome]) => nome); };
+const diCheParla = (f: Fonte) => { let via = ""; try { via = decodeURIComponent(new URL(f.url).pathname); } catch { /* indirizzo strano: valgono titolo e frase */ } return `${f.title} ${via} ${f.dice ?? ""}`; };
+
+/** Una pagina di un'altra stagione non dimostra un fatto di questi giorni. Vale la data; i calendari sempre aggiornati però hanno la data di quando sono nati:
+ *  se nel titolo, nell'indirizzo o nella frase citata c'è l'anno giusto la pagina è buona lo stesso, se c'è solo un anno passato no. */
+function diAdesso(f: Fonte, giorno: string) {
+  if (f.data && Date.parse(giorno) - Date.parse(f.data) < 75 * 864e5) return true;
+  const anno = Number(giorno.slice(0, 4)) - (Number(giorno.slice(5, 7)) <= 2 ? 1 : 0);
+  const anni = (diCheParla(f).match(/(?<!\d)20\d\d(?!\d)/g) ?? []).map(Number);
+  return anni.length ? anni.some((a) => a >= anno) : !f.data;
+}
+const COMUNI = new Set("della delle degli dello questo questa giorni dicembre gennaio febbraio natale valle valtellina provincia sondrio evento eventi trend video nuovo nuova oggi domani anche sulla sulle sugli dalla dalle fino adesioni".split(" "));
+const parole = (s: string) => new Set(semplice(s).split(" ").filter((w) => w.length >= 5 && !COMUNI.has(w)));
+
+/** Le pagine che dimostrano un trend. Quelle scelte dall'AI restano solo se sono di adesso e, per i fatti della valle, se parlano dello stesso paese.
+ *  Se non ne resta nessuna il programma cerca da solo quella giusta tra tutte quelle trovate; se non c'è, il fatto non ha prove. */
+export function pagineGiuste(t: { title?: string; why?: string; niche?: string }, scelte: Fonte[], tutte: Fonte[], giorno: string): Fonte[] {
+  const fresche = scelte.filter((f) => diAdesso(f, giorno));
+  const paesi = t.niche === "attivita_locali" ? paesiIn(String(t.title ?? "")) : [];
+  if (!paesi.length) return fresche;
+  const stessoPosto = (f: Fonte) => paesiIn(diCheParla(f)).some((p) => paesi.includes(p));
+  const buone = fresche.filter(stessoPosto);
+  if (buone.length) return buone;
+  const cerco = parole(`${t.title ?? ""} ${t.why ?? ""}`); for (const p of paesi) cerco.delete(p);
+  const punti = (f: Fonte) => [...parole(diCheParla(f))].filter((w) => cerco.has(w)).length;
+  return tutte.filter((f) => diAdesso(f, giorno) && stessoPosto(f)).map((f) => ({ f, n: punti(f) })).filter((x) => x.n >= 2).sort((a, b) => b.n - a.n).slice(0, 2).map((x) => x.f);
+}
 
 // ───── lettura ─────
 const UA = { "user-agent": "Mozilla/5.0 (RADAR personal trend digest)" };
@@ -165,7 +206,7 @@ export async function raccogli(cfg: any): Promise<{ dati: string; fonti: Fonte[]
   const senzaUrl = (v: any): any => Array.isArray(v) ? v.map(({ url: _, ...x }: any) => x) : v;
   const dati = SPAZIO.filter(([k]) => raw[k]).map(([k, n]) => `${k.toUpperCase()}: ${JSON.stringify(senzaUrl(raw[k])).slice(0, n)}`).join("\n\n");
   const fonti = safeLinks(usate.filter((k) => Array.isArray(raw[k])).flatMap((k) => raw[k].slice(0, k === "Notizie della valle" ? 30 : 10).map((x: any) => ({
-    title: k === "Notizie della valle" ? `${x.titolo} (${x.testata})` : k.startsWith("Google Trends") ? `${x.title}: ${x.news}` : x.title, url: x.url, data: x.data ?? null,
+    title: k === "Notizie della valle" ? `${x.titolo} (${x.testata})` : k.startsWith("Google Trends") ? `${x.title}: ${x.news}` : x.title, url: x.url, data: x.data ?? null, dice: x.riassunto,
   }))), 90);
   const io = raw["Il tuo Instagram"]?.me;
   return { dati, fonti, usate, conteggi: Object.fromEntries(usate.map((k) => [k, Array.isArray(raw[k]) ? raw[k].length : 1])), mio: io ? { username: io.username, followers: io.followers_count } : null };
